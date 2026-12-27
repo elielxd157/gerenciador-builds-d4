@@ -3,7 +3,7 @@
 Programa local para guardar, editar e acompanhar builds de Diablo 4, com importação do Maxroll e do Mobalytics.
 
 ## Baixar e usar
-1. Baixe `GerenciadorBuildsD4.zip` na [última versão](../../releases/latest) e extraia para uma pasta sua.
+1. Baixe o [GerenciadorBuildsD4.zip](../../raw/versoes/GerenciadorBuildsD4.zip) da última versão e extraia para uma pasta sua.
 2. Abra `GerenciadorBuildsD4.exe`. Ele roda em janela própria, usando o WebView2 que já vem no Windows 10 e 11.
 
 O Windows pode mostrar um aviso porque o programa não tem certificado pago: "Mais informações" > "Executar assim mesmo".
@@ -38,7 +38,7 @@ O Windows pode mostrar um aviso porque o programa não tem certificado pago: "Ma
 - **Força do aspecto** (`powerNums` e `powerGap` em `web/personagem.js`): lê o número do aspecto na peça e mostra de quanto a quanto ele vai. Peça com o mesmo aspecto e número maior nunca vira "pode vender", e o conselho manda desmanchar se ela melhorar o Códice. Quando um dos números não foi lido, o programa diz isso em vez de decidir.
 - **Ler o Códice do print** (`web/codice-print.js`): na aba Códice, cole o print da tela do jogo. O programa lista os aspectos cujo nome ou efeito achou, e só marca os que a pessoa escolher, porque a tela do jogo também mostra os que ela não tem. Feito sem um print real do Códice: falta conferir com um.
 - **Mudar de etapa** (`web/etapa.js`, conta em `nextStage`): avisa no Assistente, em O que fazer agora e uma vez por cima do jogo quando os itens combinam mais com uma etapa adiante da mesma build (5 pontos ou mais), ou quando a de agora passou de 95%. Só troca se a pessoa aceitar.
-- **Versão nova** (`rede.go`, `trocar.go`, `web/trocar.js`): ao abrir e a cada 20 a 30 minutos, o programa lê `versao.json` da última versão publicada aqui no GitHub. Nada sobre a pessoa é enviado. Só aceita aviso e zip assinados com a chave deste programa. Um zip novo na pasta Downloads também serve. Clicar no número da versão procura na hora ou deixa escolher o arquivo.
+- **Versão nova** (`rede.go`, `trocar.go`, `web/trocar.js`): ao abrir e a cada 20 a 30 minutos, o programa lê `versao.json` do [ramo `versoes`](../../tree/versoes) deste repositório, onde ficam os arquivos prontos. Nada sobre a pessoa é enviado. Só aceita aviso e zip assinados com a chave deste programa. Um zip novo na pasta Downloads também serve. Clicar no número da versão procura na hora ou deixa escolher o arquivo.
 - **Árvore inteira de uma vez:** com a árvore de habilidades aberta no jogo (ou em um print dela), olha as ligações vermelhas (`web/arvore.js`) e anota os aprimoramentos comprados e os pontos devolvidos que aparecem na tela, sem precisar parar o mouse em cada um. O grau de uma habilidade ainda vem da descrição dela. As árvores das classes são parecidas, então a primeira leitura pede para parar o mouse uma vez em uma habilidade, para confirmar que é a deste personagem. Ao vivo, um ponto só é tirado depois de duas imagens iguais.
 - **Acompanhar o jogo** (no alto do menu, em qualquer tela): enquanto ligado, captura a imagem da janela do Diablo IV e lê a descrição do item ou da habilidade em que o mouse parar e os tabuleiros de excelência abertos na tela. Não lê a memória do jogo nem envia teclas. O item com a faixa EQUIPADO é atualizado sozinho quando duas leituras concordam; os outros vão para conferência. Precisa de janela ou tela cheia sem borda.
 - **Peso no computador:** a captura reaproveita a mesma memória e procura de novo só quando a imagem muda (`olhar.go`, `tela.go`). Depois de 5 segundos sem mexer no teclado nem no mouse, olha uma vez por segundo. Os leitores de texto que ficam parados são dispensados, e todos saem quando o acompanhamento para. A mesma imagem não é lida duas vezes. Com o jogo na frente, o programa e a janela dele ficam com prioridade abaixo do normal, então o jogo usa o processador primeiro (`prioridade_windows.go`).
@@ -77,7 +77,7 @@ O Windows pode mostrar um aviso porque o programa não tem certificado pago: "Ma
 
 ## Desenvolver
 - Compilar: `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui -X 'main.version=25/12 10:20' -X main.stamp=202612251020" -o dist/GerenciadorBuildsD4.exe .`
-- Publicar uma versão: escreva o que mudou em `novidades.txt` e rode `sh tools/publicar.sh`. Ele compila, assina com `chave-da-versao.key` e cria a versão no GitHub. Essa chave fica fora do repositório e não pode ser publicada nem perdida: sem ela, os programas já instalados recusam a versão nova e cada pessoa precisa baixar o zip à mão.
+- Publicar uma versão: escreva o que mudou em `novidades.txt` e rode `sh tools/publicar.sh`. Ele compila, assina com `chave-da-versao.key` e envia os arquivos para o ramo `versoes`. Essa chave fica fora do repositório e não pode ser publicada nem perdida: sem ela, os programas já instalados recusam a versão nova e cada pessoa precisa baixar o zip à mão.
 - Ícone e manifesto: `go-winres make --arch amd64 --in winres/winres.json` (gera o `.syso`)
 - Fora do Windows, `go run .` abre a tela no navegador, para desenvolver.
 - Testar: `go test ./...` e `node --test test/importar.test.js` (com `MAXROLL=1`, testa também com guias reais)

@@ -9,7 +9,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +17,7 @@ import (
 )
 
 // Versões novas pela internet: o programa olha a última versão publicada no GitHub, baixa o zip e se troca.
+// As versões ficam no ramo "versoes" do repositório: versao.json, o aviso, e uma pasta com o carimbo de cada uma.
 // Quem abre o programa com uma versão nova publicada precisa atualizar antes de usar (web/trocar.js).
 // Sem internet, ou se a troca falhar, a pessoa continua usando a versão que tem.
 
@@ -25,7 +25,7 @@ import (
 var repo = "elielxd157/gerenciador-builds-d4"
 
 var (
-	siteURL  = "https://github.com/"
+	filesURL = "https://raw.githubusercontent.com/"
 	lookWait = 8 * time.Second // a abertura do programa não espera mais que isso
 	errNet   = errors.New("Não consegui baixar a versão nova. Veja se a internet está funcionando e tente de novo.")
 )
@@ -55,7 +55,7 @@ type online struct {
 	err   string
 }
 
-func latest(file string) string { return siteURL + repo + "/releases/latest/download/" + file }
+func published(file string) string { return filesURL + repo + "/versoes/" + file }
 
 // readNews só aceita um aviso de versão assinado com a chave deste programa.
 func readNews(b []byte) (*news, error) {
@@ -78,7 +78,7 @@ func readNews(b []byte) (*news, error) {
 func askNews() (*news, error) {
 	ctx, stop := context.WithTimeout(context.Background(), lookWait)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, "GET", latest("versao.json"), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", published("versao.json"), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,8 @@ func (s *server) fetchVersion(n *news) error {
 			os.Remove(f)
 		}
 	}
-	p := pack{URL: latest("GerenciadorBuildsD4.zip"), Size: n.Tamanho}
+	// Uma pasta por versão: o GitHub guarda cópias por alguns minutos, e o aviso novo não pode trazer o zip antigo
+	p := pack{URL: published(n.Versao + "/GerenciadorBuildsD4.zip"), Size: n.Tamanho}
 	var err error
 	for i := 0; i < 4; i++ {
 		if i > 0 {
@@ -230,11 +231,10 @@ func (o *online) forget() {
 
 // releasePage abre no navegador a página para baixar à mão, quando a troca não deu certo.
 func releasePage(w http.ResponseWriter, _ *http.Request) {
-	u, err := url.Parse(siteURL + repo + "/releases/latest")
-	if err != nil || repo == "" {
+	if repo == "" {
 		fail(w, 404, "Esta cópia do programa não tem página de download.")
 		return
 	}
-	openURL(u.String())
+	openURL("https://github.com/" + repo + "#baixar-e-usar")
 	w.WriteHeader(204)
 }

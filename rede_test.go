@@ -21,9 +21,10 @@ func sealNews(key ed25519.PrivateKey, v string, size int64) []byte {
 	return b
 }
 
-// fakeSite faz o papel do GitHub, com o mesmo desvio que ele dá para o arquivo.
+// fakeSite faz o papel do GitHub, com um desvio no caminho para o arquivo.
 type fakeSite struct {
 	news, zip []byte
+	stamp     string
 	asked     int
 	cuts      int
 	down      bool
@@ -38,10 +39,10 @@ func startSite(t *testing.T) *fakeSite {
 			return
 		}
 		switch r.URL.Path {
-		case "/dono/prog/releases/latest/download/versao.json":
+		case "/dono/prog/versoes/versao.json":
 			f.asked++
 			http.Redirect(w, r, "/arquivos/versao.json", 302)
-		case "/dono/prog/releases/latest/download/GerenciadorBuildsD4.zip":
+		case "/dono/prog/versoes/" + f.stamp + "/GerenciadorBuildsD4.zip":
 			http.Redirect(w, r, "/arquivos/prog.zip", 302)
 		case "/arquivos/versao.json":
 			w.Write(f.news)
@@ -58,13 +59,13 @@ func startSite(t *testing.T) *fakeSite {
 			http.NotFound(w, r)
 		}
 	}))
-	oldS, oldR, oldH, oldT, oldW := siteURL, repo, packHost, packClient.Transport, retryWait
-	siteURL, repo, retryWait = srv.URL+"/", "dono/prog", 5*time.Millisecond
+	oldS, oldR, oldH, oldT, oldW := filesURL, repo, packHost, packClient.Transport, retryWait
+	filesURL, repo, retryWait = srv.URL+"/", "dono/prog", 5*time.Millisecond
 	packHost = func(u *url.URL) bool { return strings.HasPrefix(u.String(), srv.URL) }
 	packClient.Transport = srv.Client().Transport
 	t.Cleanup(func() {
 		srv.Close()
-		siteURL, repo, packHost, packClient.Transport, retryWait = oldS, oldR, oldH, oldT, oldW
+		filesURL, repo, packHost, packClient.Transport, retryWait = oldS, oldR, oldH, oldT, oldW
 	})
 	return f
 }
@@ -74,7 +75,7 @@ func (f *fakeSite) publish(t *testing.T, key ed25519.PrivateKey, said, real stri
 	p := filepath.Join(t.TempDir(), "x.zip")
 	makeZip(t, p, real, []byte("exe "+strings.Repeat(real, 3000)), key, time.Hour)
 	f.zip, _ = os.ReadFile(p)
-	f.news = sealNews(key, said, int64(len(f.zip)))
+	f.stamp, f.news = said, sealNews(key, said, int64(len(f.zip)))
 }
 
 func TestNewsFromGitHub(t *testing.T) {
