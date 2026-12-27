@@ -1,0 +1,4 @@
+# Chave que assina as versões: quem tiver ela faz versões que o programa de todo mundo aceita. Nunca publique.
+chave-da-versao.key
+*.key
+dist/

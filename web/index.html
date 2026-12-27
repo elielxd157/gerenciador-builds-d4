@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:">
+<title>Gerenciador de Builds D4</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0l8 8-8 8-8-8z' fill='%23b3332a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<aside id="side">
+  <button id="bWatch" aria-pressed="false"><i></i><span>Acompanhar o jogo</span></button>
+  <p id="wmsg" class="small dim"></p>
+  <div id="upd"></div>
+  <div class="menu">
+    <h2>Jogar</h2>
+    <button id="bNow" data-i="now">O que fazer agora</button>
+    <button id="bChar" data-i="char">Meu personagem</button>
+    <h2>Mundo</h2>
+    <button id="bEvents" data-i="events">Eventos <small class="dim"></small></button>
+    <button id="bMap" data-i="map">Mapa</button>
+    <button id="bUniq" data-i="uniq">Únicos por chefe</button>
+    <button id="bObol" data-i="obol">Curiosidades</button>
+    <h2>Builds</h2>
+    <button id="bGuides" data-i="guides">Guias do Maxroll</button>
+  </div>
+  <div class="row mine-h"><h1 class="grow">Minhas builds</h1><button id="bImport">Importar</button><button id="bNew" data-i="plus" aria-label="Criar vazia" title="Criar vazia"></button></div>
+  <input id="q" type="search" placeholder="Buscar por nome, classe ou site" aria-label="Buscar build">
+  <nav id="list" aria-label="Builds salvas"></nav>
+  <button id="ver" class="quiet small"></button>
+</aside>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<datalist id="dlNames"></datalist><datalist id="dlAffix"></datalist><datalist id="dlSkills"></datalist><datalist id="dlSockets"></datalist>
+<datalist id="dlBoards"></datalist><datalist id="dlGlyphs"></datalist>
+<script src="importar.js"></script>
+<script src="personagem.js"></script>
+<script src="ocr/tesseract.min.js"></script>
+<script src="lugar.js"></script>
+<script src="bolsa.js"></script>
+<script src="marca.js"></script>
+<script src="print.js"></script>
+<script src="tabuleiro.js"></script>
+<script src="arvore.js"></script>
+<script src="mapa.js"></script>
+<script src="icones-mapa.js"></script>
+<script src="icones.js"></script>
+<script src="atualizar.js"></script>
+<script src="tela-atualizar.js"></script>
+<script src="progressao.js"></script>
+<script src="tela-engastes.js"></script>
+<script src="tela-limpeza.js"></script>
+<script src="poder.js"></script>
+<script src="codice-print.js"></script>
+<script src="codice.js"></script>
+<script src="boneco.js"></script>
+<script src="cidade.js"></script>
+<script src="tela-cidade.js"></script>
+<script src="defesa.js"></script>
+<script src="maximizar.js"></script>
+<script src="glifos.js"></script>
+<script src="tela-melhorar.js"></script>
+<script src="tela-personagem.js"></script>
+<script src="comercio.js"></script>
+<script src="saber.js"></script>
+<script src="guia-jogo.js"></script>
+<script src="dados-ia.js"></script>
+<script src="conversa.js"></script>
+<script src="acompanhar.js"></script>
+<script src="eventos.js"></script>
+<script src="mapa-dados.js"></script>
+<script src="olho-mapa.js"></script>
+<script src="mapa-eventos.js"></script>
+<script src="aviso.js"></script>
+<script src="tela-eventos.js"></script>
+<script src="pontos-dados.js"></script>
+<script src="tela-mapa.js"></script>
+<script src="curiosidades-dados.js"></script>
+<script src="curiosidades.js"></script>
+<script src="tela-curiosidades.js"></script>
+<script src="unicos-dados.js"></script>
+<script src="unicos.js"></script>
+<script src="tela-unicos.js"></script>
+<script src="nivel-dados.js"></script>
+<script src="nivel.js"></script>
+<script src="mecanicas.js"></script>
+<script src="encantos.js"></script>
+<script src="tela-mecanicas.js"></script>
+<script src="onde.js"></script>
+<script src="diario.js"></script>
+<script src="tela-diario.js"></script>
+<script src="metas.js"></script>
+<script src="agora.js"></script>
+<script src="tela-agora.js"></script>
+<script src="backup.js"></script>
+<script src="etapa.js"></script>
+<script src="trocar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

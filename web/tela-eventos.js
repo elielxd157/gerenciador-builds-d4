@@ -1,0 +1,118 @@
+"use strict";
+// Tela Eventos: Maré Infernal, chefe mundial e Legião, com relógio e lugar. O mapa está em mapa-eventos.js.
+let eventsOn = false, evClock = null, evHours = 6;
+let evSeen = (() => { try { return EVENTS.prune(JSON.parse(localStorage.eventosVistos || "{}"), Date.now()); } catch { return {}; } })();
+const evTold = (() => { try { return JSON.parse(localStorage.eventosAvisados || "[]"); } catch { return []; } })();
+const TONE = { hell: "hell", hellx: "hell", boss: "boss", legion: "legion" };
+const regionName = (r) => EVENTS.REGIONS[r].n;
+const either = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " ou " + l.at(-1));
+const clock = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const dayClock = (t) => (dayOf(t) === dayOf(Date.now()) ? "" : dayOf(t) + " ") + clock(t);
+
+// Onde será, em uma frase. A arena do chefe só o jogo sabe, e mostra 1 hora antes
+function whereText(k, start, d, now = Date.now()) {
+  if (k === "boss") return d.sure ? `Em ${regionName(d.regions[0])}, arena ${EVENTS.REGIONS[d.regions[0]].arena}, como está no mapa do jogo.` : start - now <= 36e5 ? "Abra o mapa do jogo: a arena já está marcada nele." : `O mapa do jogo mostra a arena a partir das ${clock(start - 36e5)}.`;
+  if (k === "legion") return d.sure ? `Em ${sitePlace(d.sites[0])}, ${regionName(d.regions[0])}, como está no mapa do jogo.` : `Será em um destes: ${either(d.sites.map(([s, r]) => `${s} (${regionName(r)})`))}.`;
+  return d.sure ? `Em ${regionName(d.regions[0])}, como está no mapa do jogo.` : d.guess ? `Em ${regionName(d.regions[0])}, por previsão.` : `Em ${either(d.regions.map(regionName))}. O mapa do jogo mostra qual.`;
+}
+const extraText = (d) => `${siteText(d.extra)}, ${regionName(d.extra[1])}`;
+// A segunda Legião, da expansão, só entra na frase quando foi vista no jogo
+const legionToo = (k, d) => (k === "legion" && d.extraSure ? ` Na expansão: ${extraText(d)}.` : "");
+const evTitle = (k, d) => (k === "boss" ? `Chefe mundial: ${d.boss}` : k === "hellx" ? "Maré Infernal, Nahantu ou Skovos" : EVENTS.KINDS[k].n);
+function evNotice({ k, start }, now = Date.now()) {
+  const d = EVENTS.detail(k, start, evSeen), min = Math.round((start - now) / 6e4);
+  const when = min >= 1 ? `em ${min >= 60 ? "1 hora" : min + " min"}` : "começou agora";
+  const guess = k === "boss" && !d.bossSure ? "Chefe por previsão. " : "", second = k === "boss" && d.second ? " Há um segundo chefe em Nahantu ou Skovos." : "";
+  return [`${evTitle(k, d)} ${when}`, guess + whereText(k, start, d, now) + second + legionToo(k, d)];
+}
+// Linha fixa no canto da tela, para quem liga essa opção
+let stripText = "";
+function stripNow() {
+  const on = noticePrefs.on && noticePrefs.strip, now = Date.now();
+  const line = (k) => { const s = EVENTS.status(k, now), d = EVENTS.detail(k, s.start, evSeen), left = Math.ceil(((s.on ? s.end : s.start) - now) / 6e4), t = left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")}` : left + " min";
+    return k === "hell" ? `Maré: ${regionName(d.regions[0])}, ${s.on ? "acaba" : "começa"} em ${t}` : k === "boss" ? `${d.boss}: ${s.on ? "agora" : "em " + t}${d.sure ? ", " + regionName(d.regions[0]) : ""}` : `Legião: ${s.on ? "agora" : "em " + t}${d.sure || d.extraSure ? ", " + [d.sure && d.sites[0], d.extraSure && d.extra].filter(Boolean).map(sitePlace).join(" e ") : ""}`; };
+  const text = on ? ["hell", "boss", "legion"].map(line).join("\n") : "";
+  if (text === stripText) return;
+  stripText = text; quietly(call("/api/notice", { method: "POST", body: JSON.stringify({ id: "eventos", title: on ? "Próximos eventos" : "", text, tone: "", secs: 0, corner: noticePrefs.corner }) }));
+}
+// Roda sempre, com qualquer tela aberta
+function evTick() {
+  const now = Date.now(), list = EVENTS.due(now, noticePrefs.lead, evTold);
+  for (const x of list) {
+    evTold.push(x.key); if (evTold.length > 60) evTold.splice(0, evTold.length - 60);
+    const [t, d] = evNotice(x, now); quietly(notice("ev-" + x.k, t, d, TONE[x.k], { secs: 14, sound: true }));
+  }
+  if (list.length) localStorage.eventosAvisados = JSON.stringify(evTold);
+  stripNow();
+  const s = EVENTS.status("boss", now), b = $("#bEvents small"); if (b) b.textContent = s.on ? "Chefe mundial agora" : "Chefe em " + EVENTS.span(Math.ceil((s.start - now) / 6e4) * 6e4);
+}
+function markSeen(k, start, v) {
+  const m = (evSeen[k] ||= {}); if (!v) delete m[start]; else m[start] = v;
+  evSeen = EVENTS.prune(evSeen, Date.now()); localStorage.eventosVistos = JSON.stringify(evSeen); stripNow(); if (eventsOn) drawEvents();
+}
+// Os dois lugares da Legião, o comum e o da expansão, são guardados juntos
+function seeLegion(start, part) {
+  const old = EVENTS.legionSeen(evSeen.legion?.[start]), v = { ...old, ...part }; if (v.site === old.site && v.extra === old.extra) return;
+  markSeen("legion", start, v.site || v.extra ? v : null);
+}
+// Mapa do jogo lido na tela ou em um print: marca a arena do chefe, a região da Maré, o altar e os lugares da Legião
+let mapRef = null, mapZoom = [0.327];
+async function lookMap(blob, pasted) {
+  mapRef ||= (async () => { const img = await PRINT.pixels(await (await fetch("mapa.webp")).blob(), 1205); return { img, sums: MAPEYE.sums(img), unit: SANCTUARY.w / img.width }; })().catch((e) => { mapRef = null; throw e; });
+  const r = MAPEYE.read(await PRINT.pixels(blob), await mapRef, SANCTUARY, mapZoom), pre = pasted ? "" : "Acompanhando. ";
+  if (!r) return say(pasted ? "Não reconheci o mapa. O print precisa ser da tela inteira do jogo, com o mapa de Santuário aberto." : pre + "Vi o mapa do jogo, mas não reconheci esta parte. Afaste um pouco o zoom.", !!pasted);
+  mapZoom = [r.zoom, 0.327]; const now = Date.now(), got = [], at = (k) => EVENTS.status(k, now), base = (x) => !EVENTS.REGIONS[x].x;
+  const b = at("boss"), main = r.boss.find(base), far = r.boss.find((x) => !base(x)), two = EVENTS.detail("boss", b.start, evSeen).second;
+  if (r.boss.length && (b.on || b.start - now <= 75 * 6e4)) {
+    const old = evSeen.boss?.[b.start], v = { ...old, ...(main ? { region: main } : !two && { region: far }), ...(two && far && { second: far }) }; if (JSON.stringify(v) !== JSON.stringify(old || {})) markSeen("boss", b.start, v);
+    got.push("chefe em " + r.boss.map((x) => `${regionName(x)}, arena ${EVENTS.REGIONS[x].arena}`).join(" e "));
+  }
+  for (const [k, l] of [["hell", r.hell.filter(base)], ["hellx", r.hell.filter((x) => !base(x))]]) {
+    const s = at(k), x = l[0]; if (!s.on || l.length !== 1) continue;
+    if (r.altar[x]) (evSeen.altar ||= {})[k + s.start] = r.altar[x];
+    if (evSeen[k]?.[s.start] !== x || r.altar[x]) markSeen(k, s.start, x);
+    got.push("Maré em " + regionName(x));
+  }
+  const lg = EVENTS.legionOf(r.legion, now, !pasted), places = r.legion.map((n) => [...EVENTS.SITES.flat(), ...EVENTS.SITES_X].find((x) => x[0] === n)).map((x) => `${sitePlace(x)}, ${regionName(x[1])}`).join(" e em ");
+  if (lg?.now) { seeLegion(lg.start, lg.v); got.push(`Legião das ${clock(lg.start)} em ${places}`); }
+  else if (lg) got.push(`Legião das ${clock(lg.start)}, que já começou, em ${places}. Não mudei a próxima`);
+  else if (r.legion.length) got.push(`Legião em ${places}. Não sei de qual horário é, então não guardei`);
+  say(pre + (got.length ? `Mapa do jogo: ${got.join("; ")}.` : "Mapa do jogo: nenhum chefe, Maré nem Legião na parte que aparece."));
+}
+addEventListener("paste", (e) => {
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/")); if (!eventsOn || $("#dlg").open || !f) return;
+  e.preventDefault(); say("Lendo o print…"); queue = queue.then(() => lookMap(f, true)).catch((x) => { console.error(x); say("Não consegui ler esta imagem.", true); });
+});
+function showEvents() { evBig = false; evPick = ""; guidesOn = charOn = false; tool = ""; preview = null; eventsOn = true; draw(); $("#main").scrollTop = 0; }
+
+function evRow(k, now) {
+  const s = EVENTS.status(k, now), d = EVENTS.detail(k, s.start, evSeen), saw = evSeen[k]?.[s.start], live = h("b", { className: "evtime" });
+  const upd = () => { const t = Date.now(), end = k === "hell" || k === "hellx" ? s.end : 0; live.textContent = s.on ? (end ? `acaba em ${EVENTS.span(end - t)}` : `começou há ${EVENTS.span(t - s.start)}`) : `em ${EVENTS.span(s.start - t)}`; return t < (s.on ? s.end : s.start); };
+  upd();
+  // O que a pessoa vê no mapa do jogo vale mais que a previsão
+  const pick = (label, opts, val, set) => h("label", { className: "row small" }, h("span", { className: "dim" }, label), h("select", { "aria-label": `${EVENTS.KINDS[k].n}: ${label}`, onchange: (e) => set(e.target.value) }, h("option", { value: "" }, "Não vi ainda"), opts.map(([v, t]) => h("option", { value: v, selected: v === val }, t))));
+  const regions = (l, arena) => l.map((r) => [r, regionName(r) + (arena ? `, ${EVENTS.REGIONS[r].arena}` : "")]);
+  const see = k === "boss" ? (s.on || s.start - now <= 36e5) && [pick("No mapa do jogo o chefe é", EVENTS.BOSSES.map((b) => [b, b]), saw?.boss, (v) => markSeen(k, s.start, v || saw?.region ? { ...saw, boss: v || undefined } : null)), pick("e a arena fica em", regions(Object.keys(EVENTS.REGIONS), true), saw?.region, (v) => markSeen(k, s.start, v || saw?.boss ? { ...saw, region: v || undefined } : null))]
+    : k === "legion" ? [["site", "No mapa do jogo está em", EVENTS.SITES.flat()], ["extra", "e na expansão em", EVENTS.SITES_X]].map(([f, label, l]) => pick(label, l.map((x) => [x[0], `${siteText(x)}, ${regionName(x[1])}`]), EVENTS.legionSeen(saw)[f], (v) => seeLegion(s.start, { [f]: v || undefined })))
+      : s.on && pick("No mapa do jogo está em", regions(k === "hell" ? EVENTS.HELL : ["nahantu", "skovos"]), saw, (v) => markSeen(k, s.start, v));
+  const onMap = (ids) => h("button", { className: "link", onclick: () => evSee(k, evBox({ areas: [], pins: evMarks({ k, s, d }).pins.filter((p) => ids.includes(p.v)).map((p) => ({ ...p, extra: false })) })) }, "Ver no mapa");
+  const more = k === "boss" ? [!d.sure && (s.on || s.start - now <= 36e5) && ["Clique no mesmo ponto no mapa ao lado, para guardar."], !d.bossSure && ["O nome do chefe é previsão: costuma acertar, mas às vezes erra."], d.second && [d.secondAt ? `O segundo chefe está em ${regionName(d.secondAt)}, arena ${EVENTS.REGIONS[d.secondAt].arena}. ` : "Desta vez há um segundo chefe, em Nahantu ou Skovos (expansão). ", onMap(d.secondAt ? [d.secondAt] : ["nahantu", "skovos"])]] : k === "legion" ? [[`Ao mesmo tempo, na expansão: ${extraText(d)}, ${d.extraSure ? "como está no mapa do jogo" : "por previsão"}. `, onMap([d.extra[0]])]] : [];
+  return { s, d, k, upd, el: h("article", { className: `ev ev-${TONE[k]}` + (s.on ? " on" : "") }, h("div", { className: "row" }, h("h3", { className: "grow" }, evTitle(k, d)), live),
+    h("p", { className: "small dim" }, s.on && (k === "hell" || k === "hellx") ? `Acontecendo agora, das ${clock(s.start)} às ${clock(s.end)}` : s.on ? `Começou às ${clock(s.start)}` : `Começa ${dayOf(s.start) === dayOf(now) ? "" : "em " + dayOf(s.start) + " "}às ${clock(s.start)}${k === "hell" || k === "hellx" ? " e acaba às " + clock(s.end) : ""}`),
+    h("p", {}, whereText(k, s.start, d, now)), more.filter(Boolean).map((t) => h("p", { className: "small dim" }, ...t)), see && h("div", { className: "seen" }, see)) };
+}
+function drawEvents() {
+  const m = $("#main"), now = Date.now(), rows = ["hell", "hellx", "boss", "legion"].map((k) => evRow(k, now)), top = m.scrollTop;
+  const soon = EVENTS.coming(now, evHours).filter((x) => evHours <= 6 || x.k !== "legion");
+  const first = !views.has("ev");
+  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Eventos"), h("p", { className: "dim" }, "Horários do seu computador")), h("button", { onclick: noticeDialog }, "Escolher avisos")),
+    h("p", { id: "readmsg", role: "status", className: "small " + (readErr ? "err" : "dim") }, readMsg || "Ligue Acompanhar o jogo e abra o mapa no jogo: eu marco aqui a arena do chefe e a região da Maré. Também dá para colar um print do mapa com Ctrl+V."),
+    h("div", { className: "evgrid" }, h("div", { className: "stack" }, rows.map((r) => r.el)),
+      eventMap(rows)),
+    h("div", { className: "row sec" }, h("h3", { className: "grow" }, "Próximos eventos"), h("select", { "aria-label": "Até quando", onchange: (e) => { evHours = +e.target.value; drawEvents(); } }, [[6, "Próximas 6 horas"], [12, "Próximas 12 horas, sem a Legião"], [24, "Próximas 24 horas, sem a Legião"]].map(([v, t]) => h("option", { value: v, selected: v === evHours }, t)))),
+    h("table", { className: "evlist" }, h("tbody", {}, soon.map((x) => { const d = EVENTS.detail(x.k, x.start, evSeen); return h("tr", { className: "ev-" + TONE[x.k] }, h("td", {}, dayClock(x.start)), h("td", {}, evTitle(x.k, d)), h("td", { className: "small dim" }, x.k === "boss" ? (d.sure ? regionName(d.regions[0]) : d.second ? "e um segundo chefe na expansão" : "") : x.k === "legion" ? either(d.sites.map((q) => q[0])) : either(d.regions.map(regionName)))); }))),
+    h("p", { className: "small dim", style: "margin-top:16px" }, "Os horários seguem as regras da temporada 16 e são calculados aqui, sem internet, pelo relógio do Windows. Regiões e chefes vêm da ordem que os jogadores observaram; a Blizzard não publica essa ordem e pode mudar em uma atualização. Os lugares estão com o nome em inglês."));
+  m.scrollTop = top; if (first) evFit(EV_HOME);
+  clearInterval(evClock);
+  evClock = setInterval(() => { if (!eventsOn) return clearInterval(evClock); if (rows.map((r) => r.upd()).includes(false) && !m.contains(document.activeElement?.closest?.("select"))) drawEvents(); }, 1000);
+}
