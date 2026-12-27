@@ -1,3 +1,4 @@
-O mapa e os eventos agora usam ícones como os do jogo.
-O programa se atualiza por dentro, sem baixar nem extrair zip.
-Quando sai uma versão nova, é preciso atualizar para continuar usando.
+Com Acompanhar o jogo ligado, abra o mapa no jogo: os teletransportes e as fortalezas conquistadas são marcados sozinhos.
+Rota dos altares: escolha a região no Mapa e siga um caminho curto pelo que falta.
+Quem abre pela primeira vez tem três passos para começar.
+Botão Relatar problema, no fim do menu.

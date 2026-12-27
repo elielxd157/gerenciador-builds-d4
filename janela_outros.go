@@ -11,6 +11,7 @@ import (
 	_ "image/png"
 	"os"
 	"os/exec"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -128,3 +129,5 @@ func handsIdle() time.Duration {
 	}
 	return 0
 }
+
+func systemName() string { return runtime.GOOS }

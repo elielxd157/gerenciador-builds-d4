@@ -18,6 +18,10 @@ O Windows pode mostrar um aviso porque o programa não tem certificado pago: "Ma
 - **Mobalytics:** o site bloqueia programas. Abra a build, Ctrl+U, Ctrl+A, Ctrl+C e cole em Importar.
 - As builds ficam em `%AppData%\GerenciadorBuildsD4\builds`, um arquivo por build. Erros ficam em `erros.log`, na pasta acima dessa.
 
+Na primeira abertura, três passos (`web/tela-inicio.js`): escolher a classe, escolher a build e ligar **Acompanhar o jogo**.
+
+**Relatar problema**, no fim do menu, abre no navegador uma página de [issue](../../issues) já preenchida com a versão, a tela aberta e os últimos erros (`relato.go`, `web/relato.js`). Os dados aparecem antes na tela, sem o nome da pessoa no computador, e-mail ou nome de personagem, e só são enviados quando a pessoa confirma no GitHub.
+
 ## Meu personagem
 
 - **Prints:** passe o mouse no item, Win+Shift+S, recorte a descrição e cole com Ctrl+V. A leitura é feita no próprio computador (Tesseract).
@@ -67,6 +71,8 @@ O Windows pode mostrar um aviso porque o programa não tem certificado pago: "Ma
 ## Mapa, Únicos por chefe e Curiosidades
 
 - **Mapa:** o mapa do jogo, com ícones desenhados como os do jogo (`web/icones-mapa.js`) e 643 pontos fixos (altares, masmorras, adegas, fortalezas, pontos de teleporte, covis, Provedores de Curiosidades) e os locais dos eventos. Mostra e esconde cada tipo, busca por nome em português ou inglês, conta por região o que falta e aceita marcar como feito. As marcas ficam em `%AppData%\GerenciadorBuildsD4\mapa` e entram no backup.
+  - Com **Acompanhar o jogo** ligado, abrir o mapa no jogo também guarda quais teletransportes estão liberados ou fechados e marca as fortalezas conquistadas (`places` em `web/olho-mapa.js`, regras em `web/rota.js`). Uma fortaleza só é marcada com prova: o teletransporte dela já aparece, ou a caveira que estava ali sumiu com outras ainda na tela. Se a caveira voltar, desfaz só o que o programa marcou. Os ícones foram conferidos em três prints, no zoom mais usado; em outro zoom, na dúvida não marca.
+  - **Rota dos altares:** escolha a região e o mapa mostra um caminho curto pelos altares e fortalezas que faltam, com o teletransporte de onde sair. As distâncias são em linha reta, sem contar montanha e rio.
 - **Únicos por chefe:** a lista de cada chefe por classe e por peça, a chave que abre o prêmio, o troféu e o covil no mapa. "Faltam na sua build" diz em qual chefe ir primeiro. As listas são da temporada 16, do [OP.GG](https://op.gg/diablo4/boss-loot-tables) e do [D4Guides](https://d4guides.gg/en/bosses), cruzadas; o que só um lista vem marcado. Nenhum publica a chance de cada item.
 - **Meu diário** (aba de Únicos por chefe): cada prêmio aberto, o que caiu e as chaves. Mostra a sua taxa por chefe; a porcentagem só aparece a partir de 20 prêmios.
 - **Escolhas da classe** (uma aba com o nome delas: Encantamentos, Bênçãos Espirituais, Técnica de armas, Especialização, Livro dos Mortos, Salão Espiritual, Juramento, Estilhaços de Alma): o que a etapa da build pede, o que você usa e o que falta, com o nível em que cada espaço abre. No Mago, com o programa acompanhando, os dois círculos são lidos sozinhos quando você abre as Habilidades no jogo; um print dessa tela também serve. Nas outras classes, clique no que você usa.

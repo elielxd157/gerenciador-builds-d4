@@ -24,7 +24,7 @@ function charDialog(c) {
   const k = h("select", {}, CLASSES.map((x, i) => h("option", { value: i, selected: i === (c ? c.cls : cur ? cur.cls : 0) }, x)));
   form(c ? "Editar personagem" : "Novo personagem", () => {
     if (c) { c.name = n.value.trim() || c.name; c.cls = +k.value; save(c); } else {
-      newChar(n.value.trim() || "Meu personagem", +k.value);
+      newChar(n.value.trim() || "Meu personagem", +k.value); delete localStorage.inicio; // quem cria por aqui segue pela lista normal, sem os primeiros passos
       const b = cur && cur.cls === me.cls ? cur : builds.find((x) => x.cls === me.cls);
       if (b) me.build = b.id;
     }

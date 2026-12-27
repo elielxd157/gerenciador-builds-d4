@@ -43,9 +43,9 @@ function nowCard(x, c) {
   return null;
 }
 function drawNow() {
-  const m = $("#main"), top = m.scrollTop, t = Date.now(), who = me;
+  const m = $("#main"), top = m.scrollTop, t = Date.now(), who = iaMe();
   clearInterval(nowClock);
-  if (!who) return m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "O que fazer agora"))), h("div", { className: "empty-state" }, h("p", {}, "Crie um personagem para eu montar a lista do que fazer."), h("button", { className: "primary", onclick: () => showChar() }, "Meu personagem")));
+  if (!who || starting()) return drawStart();
   const c = nowContext(who, t), l = AGORA.list(c), main = l.filter((x) => !x.later).slice(0, 5), rest = l.filter((x) => !main.includes(x)), { b, v } = target(who);
   const card = (x, first) => { const [a, d, bs] = nowCard(x, c); return h("li", { className: "step now-" + x.kind + (first ? " first" : "") }, disc(x.kind === "step" ? x.step.kind : x.kind), h("div", { className: "grow" }, h("h3", {}, a), h("p", { className: "small dim" }, d), h("div", { className: "row", style: "margin-top:8px" }, bs.filter(Boolean)))); };
   const tick = h("div", { className: "stack", style: "gap:7px" }), ev = () => { const n = Date.now(), e = nowEvents(n); tick.replaceChildren(...["hell", "hellx", "boss", "legion"].map((k) => h("div", { className: `ev nowev ev-${TONE[k]}` + (e[k].on ? " on" : "") }, h("div", { className: "row" }, h("h3", { className: "grow" }, k === "boss" ? e[k].d.boss : EVENTS.KINDS[k].n), h("b", { className: "evtime" }, e[k].on ? (k[0] === "h" ? "acaba em " + EVENTS.span(e[k].end - n) : "agora") : "em " + EVENTS.span(e[k].start - n)))))); };

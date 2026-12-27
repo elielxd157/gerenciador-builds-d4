@@ -264,6 +264,8 @@ func (s *server) handler(addr string) http.Handler {
 	m.HandleFunc("GET /api/update/rede", s.upgrade)
 	m.HandleFunc("POST /api/update/rede", s.upgrade)
 	m.HandleFunc("POST /api/update/pagina", releasePage)
+	m.HandleFunc("GET /api/report", s.report)
+	m.HandleFunc("POST /api/report", s.report)
 	m.HandleFunc("GET /api/ping", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("d4builds")) })
 	for _, k := range []string{"builds", "chars", "marks"} {
 		m.HandleFunc("GET /api/"+k, s.list)

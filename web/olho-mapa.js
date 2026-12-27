@@ -71,10 +71,13 @@
   const code = (t) => [...t].map((c) => parseInt(c, 36));
   const BOSS = code("gcdgfffe4a92bffgfc8bf90007ca13a6502b80044ga1d56246965997667bb6fe0955a84441455555919ff474543526a144345b1cffc4730019uxl0000562ffga473ekaro7uj3w7491dfg26542fyo6sarv526768g819536vp7wzyaor145c266a739vnguyhywari157a9b652cybozv9tyres1558a37752dw3jyyyrlt335a42819537eydxytbwa245a6gf6760whrudt3rav92b2bgfd1e2900uy5ti012491effd3a43435tyh15345b1cff874545530l155554878ge286aa7963247a67b9b3fc1f701108b4b401101b4fe3359km939972befc858gffefhrqga0g39gfeefffg"), SKULL = code("8858b97a90b7183465549942215641648412401416a42bb508a43457a5b7c18740a45953433445644c2b77063422530055233625b8735321234pj133148135991532ah0l7cm0p9469029709430snmrpmrq354c137109430luvvwwnp04458137a444p8tvvvwhcj1345c3b4444t1leutfc0l134853168422jrcsl9ho322741a80944327oimi81520218db3544540sutn1649753ceb8443450d7f6260d7c23ea36343320110403e8865b407437533545309b564e840b7915874374098654b840303330397300b76558a95555986188111477557cbba99a6220502532dbcd");
   const LEGION = code("gefghijh3il1cigfijijkfdfehjb33lhh25fijkjikddged49hkedjke37ijhcf23581ekfd587fgm7431423hdbjhff9gy3effkchpb549khffea38d46ceffhd2fn2cjfe6jxzzzraaefn2djmg1if7pzyyyyyx7dfm1jpjddgd7yx9vyhoyp7ej2ohj8jgaizk2dw12yy2ej4ffncdg9jzbb69a5wz2dj3hkna1f2izh9ede4yy17l0b8ph17shyw78a5iyrrif43lo3k5t6qyxrjvzy7o8cn0b89mjeb5mxzzywa8c8fik225421hh858975dma24308jd6gb2bjjfcfkh55ihoblombnld513fgk23fb9fnjeniihjgkk96mcbmlkigoomoonllnmki1m1hmmmllkmllmkiikihi883gimjiihlj");
+  // Caveira da fortaleza por conquistar (média de oito, no quanto cada ponto puxa para o vermelho) e o teletransporte ainda fechado
+  const CAMP = code("677666667777776667666666666666666666666666766656776556657766666777867ba767786ca57766767c89fcbehggafe7b966767efdhfgosqneihgh966777eldhkosvtqjidlj9667669ihlsutpqsqmhnd7667766dpuvtldgqttqj85667667fswuoopompuuja6666668hrsmsxyxshntob6666667bhjityzyvhhkh8677666667fhswyxujfc65667666666ekpqwunjgb66777666666ehnuvvrjfa777776666659agtwvob976777766666656bptri86666777666666667feda76666777666666666676677677777666666666677777777777667766666677777777777"), SHUT = code("pmhghggjknikkmnifgfinpmfgiiinmfbcfmlgghjlknmghiimla5555iihifglnmlgkmld68ffg967flgfgmlkknk76hkl5elkb6ghfhlkmmm79libcgh8gmd5flkiloka7je65dji669le5hhekni6ic667i6ea66bm79fikng5ma86fd66m976lf6hmjnabi698k6bbcf65ih6jogi8gj66h9ezq6g66jj6glega7j5ah6hvw8al7eh6fhfgc5kgj8669976giig5igife5h7ljjjjjijkf8f6nhiig6hbjaa9aa99dd9f6mmikg59kmc766678mkb6ahknjfb95cjkjgfjkc68bggjhfeghe567gk7655bhhghlffffgffc9768abfffhhjnfffeffgggffdcddfmpoolfffffeffgedghkojnolih");
   // Quanto o ícone parece estar perto de (x, y), de -1 a 1. reach: folga em pontos; sizes: o ícone cresce com o mouse em cima; R: quanto do meio dele conta
-  function match({ data, width: w, height: h }, x, y, f, want, { reach = 3, sizes = [1], R = 102 } = {}) {
+  const darkest = (d, o) => Math.min(d[o], d[o + 1], d[o + 2]), redness = (d, o) => Math.max(0, d[o] - (d[o + 1] + d[o + 2]) / 2);
+  function match({ data, width: w, height: h }, x, y, f, want, { reach = 3, sizes = [1], R = 102, see = darkest } = {}) {
     if (x < 20 * f || y < 20 * f || x > w - 20 * f || y > h - 20 * f) return 0;
-    const low = (X, Y) => { X = Math.max(0, Math.min(w - 2, X)); Y = Math.max(0, Math.min(h - 2, Y)); const i = X | 0, j = Y | 0, a = X - i, b = Y - j, g = (o) => Math.min(data[o], data[o + 1], data[o + 2]), o = (j * w + i) * 4; return (g(o) * (1 - a) + g(o + 4) * a) * (1 - b) + (g(o + w * 4) * (1 - a) + g(o + w * 4 + 4) * a) * b; };
+    const low = (X, Y) => { X = Math.max(0, Math.min(w - 2, X)); Y = Math.max(0, Math.min(h - 2, Y)); const i = X | 0, j = Y | 0, a = X - i, b = Y - j, g = (o) => see(data, o), o = (j * w + i) * 4; return (g(o) * (1 - a) + g(o + 4) * a) * (1 - b) + (g(o + w * 4) * (1 - a) + g(o + w * 4 + 4) * a) * b; };
     const pts = []; for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) if (i * i + j * j <= R) pts.push([i * 1.5, j * 1.5, want[(j + 10) * 21 + i + 10]]);
     const half = pts.filter((_, i) => i % 2), around = (P, cx, cy, r, step, zs) => {
       const T = P.map((p) => p[2]), all = []; for (const z of zs) for (let dy = -r; dy <= r; dy += step) for (let dx = -r; dx <= r; dx += step) all.push([alike(P.map(([i, j]) => low(x + (cx + dx + i * z) * f, y + (cy + dy + j * z) * f)), T), cx + dx, cy + dy, z]);
@@ -113,6 +116,30 @@
     const legion = Object.keys(D.legion || {}).filter((n) => { const [x, y] = on(D.legion[n]); return open(x, y) && match(img, x, y, f, LEGION, LEGION_FIT(t.s / f)) > 0.75; });
     return { t, boss, hell, calm, altar, legion, zoom: t.s / f };
   }
-  const api = { sums, fit, read, icon, match, BOSS, SKULL, LEGION, LEGION_FIT };
+  // Quanto do círculo em volta de (x, y) tem a cor que test aceita
+  function share({ data: d, width: w, height: h }, x, y, r, test) {
+    let n = 0, all = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (i * i + j * j > r * r) continue; const X = Math.round(x + i), Y = Math.round(y + j); if (X < 0 || Y < 0 || X >= w || Y >= h) continue; all++; const o = (Y * w + X) * 4; if (test(d[o], d[o + 1], d[o + 2])) n++; }
+    return all ? n / all : 0;
+  }
+  const CYAN = (r, g, b) => g > 150 && b > 160 && r < g - 35, SKULLRED = (r, g, b) => r > 190 && g < 130 && b < 130 && r > g * 1.7, DARK = (r, g, b) => r < 70 && g < 70 && b < 70;
+  // O que o mapa do jogo mostra em cada lugar. spots: [{ id, c, x, y }], c "wp" ou "camp". Só entra o que dá para ver com clareza:
+  // "free" teletransporte liberado, "shut" fechado, "held" fortaleza por conquistar, "bare" lugar à vista e sem a caveira
+  function places(img, ref, t, spots) {
+    const w = img.width, h = img.height, f = h / 1080, out = {}, scr = sums(img), k = 1 / (t.s * ref.unit);
+    // O terreno em volta bate com o mapa? Se não, há um painel, uma janela ou outro ícone por cima
+    const clear = (x, y) => { const a = [], b = [], r = 2.5 * f; for (let j = -40; j <= 40; j += 5) for (let i = -40; i <= 40; i += 5) { const q = Math.hypot(i, j); if (q < 19 || q > 40) continue; const X = x + i * f, Y = y + j * f; a.push(mean(scr, X - r, Y - r, X + r, Y + r)); b.push(mean(ref.sums, (X - r - t.x) * k, (Y - r - t.y) * k, (X + r - t.x) * k, (Y + r - t.y) * k)); } return alike(a, b); };
+    for (const p of spots) {
+      const x = p.x * t.s + t.x, y = p.y * t.s + t.y; if (x < 30 * f || y < 0.12 * h || x > 0.94 * w || y > 0.92 * h) continue;
+      if (p.c === "wp") {
+        const c = share(img, x, y, 11 * f, CYAN);
+        if (c > 0.55) out[p.id] = "free"; else if (c < 0.05 && share(img, x, y, 11 * f, DARK) > 0.25 && match(img, x, y, f, SHUT, { R: 62 }) > 0.85) out[p.id] = "shut";
+      } else {
+        const m = match(img, x, y, f, CAMP, { reach: 14, R: 70, see: redness }), near = share(img, x, y, 16 * f, SKULLRED);
+        if (m > 0.8 && near > 0.12) out[p.id] = "held"; else if (m < 0.6 && near < 0.01 && clear(x, y) > 0.5) out[p.id] = "bare";
+      }
+    }
+    return out;
+  }
+  const api = { places, share, sums, fit, read, icon, match, BOSS, SKULL, LEGION, LEGION_FIT, CAMP, SHUT };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.MAPEYE = api;
 })(typeof self !== "undefined" ? self : this);

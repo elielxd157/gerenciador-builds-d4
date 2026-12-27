@@ -59,7 +59,7 @@ function seeLegion(start, part) {
 let mapRef = null, mapZoom = [0.327];
 async function lookMap(blob, pasted) {
   mapRef ||= (async () => { const img = await PRINT.pixels(await (await fetch("mapa.webp")).blob(), 1205); return { img, sums: MAPEYE.sums(img), unit: SANCTUARY.w / img.width }; })().catch((e) => { mapRef = null; throw e; });
-  const r = MAPEYE.read(await PRINT.pixels(blob), await mapRef, SANCTUARY, mapZoom), pre = pasted ? "" : "Acompanhando. ";
+  const img = await PRINT.pixels(blob), ref = await mapRef, r = MAPEYE.read(img, ref, SANCTUARY, mapZoom), pre = pasted ? "" : "Acompanhando. ";
   if (!r) return say(pasted ? "Não reconheci o mapa. O print precisa ser da tela inteira do jogo, com o mapa de Santuário aberto." : pre + "Vi o mapa do jogo, mas não reconheci esta parte. Afaste um pouco o zoom.", !!pasted);
   mapZoom = [r.zoom, 0.327]; const now = Date.now(), got = [], at = (k) => EVENTS.status(k, now), base = (x) => !EVENTS.REGIONS[x].x;
   const b = at("boss"), main = r.boss.find(base), far = r.boss.find((x) => !base(x)), two = EVENTS.detail("boss", b.start, evSeen).second;
@@ -77,6 +77,7 @@ async function lookMap(blob, pasted) {
   if (lg?.now) { seeLegion(lg.start, lg.v); got.push(`Legião das ${clock(lg.start)} em ${places}`); }
   else if (lg) got.push(`Legião das ${clock(lg.start)}, que já começou, em ${places}. Não mudei a próxima`);
   else if (r.legion.length) got.push(`Legião em ${places}. Não sei de qual horário é, então não guardei`);
+  got.push(...learnMap(MAPEYE.places(img, ref, r.t, POINTS.filter((p) => p.c === "wp" || p.c === "camp"))));
   say(pre + (got.length ? `Mapa do jogo: ${got.join("; ")}.` : "Mapa do jogo: nenhum chefe, Maré nem Legião na parte que aparece."));
 }
 addEventListener("paste", (e) => {

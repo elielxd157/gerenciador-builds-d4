@@ -50,7 +50,7 @@ function flush() { for (const { b, t } of [...timers.values()]) { clearTimeout(t
 addEventListener("pagehide", flush);
 addEventListener("visibilitychange", () => document.hidden && flush());
 
-function add(b) { builds.push(b); open(b); save(b); }
+function add(b) { builds.push(b); open(b); save(b); startBuild(b); }
 let guidesOn = false, charOn = false, preview = null;
 // Telas de consulta: "now", "map", "uniq" ou "obol"
 let tool = "";
@@ -472,14 +472,14 @@ document.addEventListener("click", (e) => {
 });
 for (const b of document.querySelectorAll("#side [data-i]")) b.prepend(icon(b.dataset.i, 20)); $("#bWatch").onclick = toggleWatch;
 $("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
-$("#ver").onclick = versionDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
+$("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
 (async () => {
   try {
-    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); setMarks(marks.find((x) => x.id === MARKS)?.feito); chars.forEach((c) => { if (CHAR.recast(c, index())) save(c); }); baseline(chars);
+    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { if (CHAR.recast(c, index())) save(c); }); baseline(chars);
     evTick(); setInterval(evTick, 5000);
     // Atrás do jogo, nada fica se mexendo: desenhar à toa ocupa a placa de vídeo
     const still = (on) => () => document.documentElement.classList.toggle("still", on);
     window.addEventListener("blur", still(true)); window.addEventListener("focus", still(false)); quietly(iaBoot());
-    open(builds.find((b) => b.id === localStorage.last) || builds.sort((a, b) => b.updated - a.updated)[0] || null);
+    if (!firstTime()) open(builds.find((b) => b.id === localStorage.last) || builds.sort((a, b) => b.updated - a.updated)[0] || null);
   } catch (e) { $("#main").replaceChildren(h("p", { className: "err" }, e.message)); }
 })();

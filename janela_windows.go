@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"math"
 	"os"
@@ -119,4 +120,14 @@ func run(s *server, url, root string) {
 	w.Navigate(url)
 	w.Run()
 	time.Sleep(300 * time.Millisecond) // deixa terminar uma gravação em andamento
+}
+
+// systemName diz a versão do Windows, para os relatos de problema.
+func systemName() string {
+	v := windows.RtlGetVersion()
+	n := "10"
+	if v.BuildNumber >= 22000 {
+		n = "11"
+	}
+	return fmt.Sprintf("Windows %s (%d.%d.%d)", n, v.MajorVersion, v.MinorVersion, v.BuildNumber)
 }
