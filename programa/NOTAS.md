@@ -18,6 +18,9 @@ Na primeira abertura, três passos (`web/tela-inicio.js`): escolher a classe, es
 
 **Relatar problema**, no fim do menu, abre no navegador uma página de [issue](../../../issues) já preenchida com a versão, a tela aberta e os últimos erros (`relato.go`, `web/relato.js`). Os dados aparecem antes na tela, sem o nome da pessoa no computador, e-mail ou nome de personagem, e só são enviados quando a pessoa confirma no GitHub.
 
+- **Comparar builds** (`web/comparar.js`, `web/tela-comparar.js`): duas builds ou duas etapas lado a lado, com o que muda nos itens, nas habilidades e na excelência, e quantas das peças do personagem já servem em cada uma. Uma peça serve quando é o único pedido ou tem pelo menos metade dos afixos pedidos.
+- **Filtro de loot** (`web/filtro.js`, `web/tela-filtro.js`): monta as regras do filtro do jogo a partir do que falta na build e gera o código que o jogo importa. Desde 01/12/2026 o jogo no PC recusa qualquer código ([D4Guides](https://d4guides.gg/en/news/diablo-4-season-16-bugs-war-plans-stuck-loot-filter-import-broken)); enquanto isso, a tela mostra uma lista curta para montar à mão. Quando a Blizzard corrigir, basta mudar `filtro.quebrado` em `web/temporada.js`.
+
 ## Meu personagem
 
 - **Prints:** passe o mouse no item, Win+Shift+S, recorte a descrição e cole com Ctrl+V. A leitura é feita no próprio computador (Tesseract).
@@ -57,9 +60,10 @@ Na primeira abertura, três passos (`web/tela-inicio.js`): escolher a classe, es
 - **Eventos** (menu da esquerda): Maré Infernal, chefe mundial e Legião, com contagem, hora local, região e nome do chefe, e o mapa do jogo com os pontos exatos. É tudo calculado no computador, sem internet, pelo relógio do Windows.
   - Certo: os horários. Previsão: a região da Maré e o nome do chefe. O jogo só revela a arena do chefe 1 hora antes, no mapa; o que você marcar em "No mapa do jogo" vale mais que a previsão e acerta as próximas.
   - Com **Acompanhar o jogo** ligado, basta abrir o mapa no jogo: o programa encaixa a tela no mapa dele (`web/olho-mapa.js`), acha o ícone do chefe, as áreas vermelhas da Maré, a caveira do altar e os dois lugares da Legião (o comum e o da expansão), e marca sozinho. Print antigo com uma Legião que já começou não muda a próxima. Também lê um print colado com Ctrl+V. Na dúvida não marca. O nome do chefe ainda é marcado à mão.
-  - As regras são da temporada 16. Se uma atualização mudar os horários, mudam em `web/eventos.js`.
-- **Avisos por cima do jogo**: canto da tela, sem receber cliques e sem mexer no jogo. O Diablo IV precisa estar em janela ou em tela cheia sem borda. Em **Avisos** você escolhe o canto, o som, quantos minutos antes e testa.
+  - As regras são da temporada 16 e ficam em `web/eventos-dados.js`.
+- **Avisos por cima do jogo**: canto da tela, sem receber cliques e sem mexer no jogo. O Diablo IV precisa estar em janela ou em tela cheia sem borda. Em **Escolher alarmes** você escolhe o canto, o som e o volume, a voz, quantos minutos antes (pode ser mais de um), quais chefes, a contagem no canto da tela e se toca só com o jogo aberto. O sino na lista de próximos eventos avisa de um evento só. Os sons são feitos na hora (`web/som.js`).
   - Cada item lido que não está em uso ganha um conselho: guardar, guardar para outra etapa, olhar antes de vender ou pode vender. "Pode vender" só sai quando duas leituras dão o mesmo item, e nunca para únicos ou itens com afixo maior.
+- **Programa por cima do jogo** (`teclas_windows.go`, `painel_windows.go`, `web/tecla.js`): F8 põe a janela do programa sobre o jogo, em um tamanho próprio que ele lembra, e F8 de novo devolve o foco ao jogo. As teclas são reservadas no Windows só enquanto o Diablo IV está na frente, e nenhuma é enviada ao jogo. A janela não aparece nas leituras de tela. O jogo não pausa.
 - **Metas da sessão** (no Assistente): até 3 coisas que mais aproximam da build. Só contam como feitas quando a leitura do jogo mostra.
 - **Limpar inventário** (na aba Inventário): tira vários itens da lista de uma vez, com Desfazer. Não muda nada no jogo.
 - **Backup** (no menu "…" do personagem): salva tudo em `Documentos\Backups Diablo 4`. O programa também guarda uma cópia por dia, em `%AppData%\GerenciadorBuildsD4\copias`, e fica com as 10 últimas.
@@ -69,17 +73,19 @@ Na primeira abertura, três passos (`web/tela-inicio.js`): escolher a classe, es
 - **Mapa:** o mapa do jogo, com ícones desenhados como os do jogo (`web/icones-mapa.js`) e 643 pontos fixos (altares, masmorras, adegas, fortalezas, pontos de teleporte, covis, Provedores de Curiosidades) e os locais dos eventos. Mostra e esconde cada tipo, busca por nome em português ou inglês, conta por região o que falta e aceita marcar como feito. As marcas ficam em `%AppData%\GerenciadorBuildsD4\mapa` e entram no backup.
   - Com **Acompanhar o jogo** ligado, abrir o mapa no jogo também guarda quais teletransportes estão liberados ou fechados e marca as fortalezas conquistadas (`places` em `web/olho-mapa.js`, regras em `web/rota.js`). Uma fortaleza só é marcada com prova: o teletransporte dela já aparece, ou a caveira que estava ali sumiu com outras ainda na tela. Se a caveira voltar, desfaz só o que o programa marcou. Os ícones foram conferidos em três prints, no zoom mais usado; em outro zoom, na dúvida não marca.
   - **Rota dos altares:** escolha a região e o mapa mostra um caminho curto pelos altares e fortalezas que faltam, com o teletransporte de onde sair. As distâncias são em linha reta, sem contar montanha e rio.
+- **Rota por cima do jogo:** com uma rota traçada, a próxima parada fica no canto da tela. F7 marca como feita e Shift+F7 deixa para o fim.
 - **Únicos por chefe:** a lista de cada chefe por classe e por peça, a chave que abre o prêmio, o troféu e o covil no mapa. "Faltam na sua build" diz em qual chefe ir primeiro. As listas são da temporada 16, do [OP.GG](https://op.gg/diablo4/boss-loot-tables) e do [D4Guides](https://d4guides.gg/en/bosses), cruzadas; o que só um lista vem marcado. Nenhum publica a chance de cada item.
 - **Meu diário** (aba de Únicos por chefe): cada prêmio aberto, o que caiu e as chaves. Mostra a sua taxa por chefe; a porcentagem só aparece a partir de 20 prêmios.
 - **Escolhas da classe** (uma aba com o nome delas: Encantamentos, Bênçãos Espirituais, Técnica de armas, Especialização, Livro dos Mortos, Salão Espiritual, Juramento, Estilhaços de Alma): o que a etapa da build pede, o que você usa e o que falta, com o nível em que cada espaço abre. No Mago, com o programa acompanhando, os dois círculos são lidos sozinhos quando você abre as Habilidades no jogo; um print dessa tela também serve. Nas outras classes, clique no que você usa.
 - **Mercenários:** o mesmo desenho do Maxroll, por etapa: contratado, reforço, a habilidade dele e a sua que o chama, e o caminho em vermelho. ✓ verde é o que você marcou que já tem.
 - **O que fazer agora:** junta eventos próximos, chaves, próximo ponto e o que falta na build em uma lista curta, com o motivo e o botão de cada coisa.
 - **Curiosidades:** escolha os aspectos e veja em qual peça gastar os óbolos. A chance é calculada com os arquivos do jogo 3.3.1 (quais aspectos cada peça pode trazer e o preço de cada peça). Quantos itens do Provedor vêm lendários a Blizzard não publica; a conta supõe que isso é igual em todas as peças.
-- Os dados ficam em `web/pontos-dados.js`, `web/unicos-dados.js` e `web/curiosidades-dados.js`. Uma temporada nova pede dados novos.
+- **Dados da temporada** (`dados.go`, `web/tela-dados.js`): `web/temporada.js`, `web/eventos-dados.js`, `web/unicos-dados.js`, `web/curiosidades-dados.js`, `web/pontos-dados.js`, `web/mapa-dados.js`, `web/filtro-dados.js` e `web/catalog.json`. Eles vêm no programa, e um pacote mais novo, assinado, pode chegar pela internet e valer no lugar deles sem trocar o programa. Só esses arquivos são aceitos. Se a tela não abrir com um pacote, o programa volta sozinho aos dados dele. Quando aparece uma build de temporada mais nova, ou a última conferência passou de 60 dias, as telas avisam.
 
 ## Desenvolver
 - Compilar, dentro desta pasta: `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui -X 'main.version=25/12 10:20' -X main.stamp=202612251020" -o dist/GerenciadorBuildsD4.exe .`
 - Publicar uma versão: escreva o que mudou em `novidades.txt` e rode `sh tools/publicar.sh`. Ele compila, assina com `chave-da-versao.key` e envia os arquivos para o ramo `versoes`. Essa chave fica fora do repositório e não pode ser publicada nem perdida: sem ela, os programas já instalados recusam a versão nova e cada pessoa precisa baixar o zip à mão.
+- Publicar só os dados da temporada: atualize os arquivos acima, troque o número e a data em `web/temporada.js` e rode `sh tools/dados.sh`. Se o formato de um arquivo mudou, aumente `dataFormat` em `dados.go` e em `tools/assinar` e publique uma versão.
 - Ícone e manifesto: `go-winres make --arch amd64 --in winres/winres.json` (gera o `.syso`)
 - Fora do Windows, `go run .` abre a tela no navegador, para desenvolver.
 - Testar: `go test ./...` e `node --test test/importar.test.js` (com `MAXROLL=1`, testa também com guias reais)
@@ -95,5 +101,7 @@ Leitura de imagens: [Tesseract.js](https://github.com/naptha/tesseract.js), lice
 Fonte dos títulos: [Grenze](https://github.com/Omnibus-Type/Grenze), licença SIL OFL 1.1.
 
 Os horários dos eventos vêm do projeto [d4-tracker](https://github.com/RadMageIRL/d4-tracker), de RadMageIRL, licença MIT (`LICENSE-d4-tracker.txt`).
+
+Os números que o filtro de loot usa vêm do projeto [D4LootBench](https://github.com/ThunderEagle/D4LootBench), de ThunderEagle, licença MIT (`LICENSE-D4LootBench.txt`), e o formato do código foi conferido com o [d4-lootfilter-codec](https://github.com/alcaras/d4-lootfilter-codec), de alcaras, licença MIT (`LICENSE-d4-lootfilter-codec.txt`).
 
 O mapa e os pontos exatos dos eventos vêm do projeto [d4data](https://github.com/DiabloTools/d4data), de blizzhackers, licença MIT (`LICENSE-d4data.txt`), dados da versão 3.3.1.74542 do jogo. A arte do mapa e os nomes do jogo são da Blizzard Entertainment.

@@ -8,7 +8,7 @@ function fault(e) {
 addEventListener("error", (e) => { if (e.error || e.message) fault(e.error || e.message); });
 addEventListener("unhandledrejection", (e) => fault(e.reason));
 { const old = console.error; console.error = (...a) => { fault(a.find((x) => x instanceof Error) || a[0]); old.apply(console, a); }; }
-const screenName = () => guidesOn ? "Guias do Maxroll" : eventsOn ? "Eventos" : tool ? { now: "O que fazer agora", map: "Mapa", uniq: "Únicos por chefe", obol: "Curiosidades" }[tool] : charOn ? "Meu personagem, aba " + ctab : cur ? "Build, aba " + tab : "Início";
+const screenName = () => guidesOn ? "Guias do Maxroll" : eventsOn ? "Eventos" : tool ? { now: "O que fazer agora", map: "Mapa", uniq: "Únicos por chefe", obol: "Curiosidades", cmp: "Comparar builds" }[tool] : charOn ? "Meu personagem, aba " + ctab : cur ? "Build, aba " + tab : "Início";
 // O nome dos personagens é da pessoa: sai do texto técnico
 const noNames = (t) => chars.reduce((s, c) => (c.name.length > 2 ? s.replaceAll(c.name, "…") : s), t);
 function faultText({ sistema, erros }, where) {

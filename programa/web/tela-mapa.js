@@ -29,7 +29,9 @@ function learnMap(seen) {
 }
 // Rota pelos altares e fortalezas que faltam em uma região: { r, camp, order: [ids], at: última parada feita }
 let mapRoute = null; try { const o = JSON.parse(localStorage.rota || "null"); if (Array.isArray(o?.order)) mapRoute = o; } catch { /* rota estragada: começa sem */ }
-const saveRoute = () => { if (mapRoute) localStorage.rota = JSON.stringify(mapRoute); else delete localStorage.rota; };
+const saveRoute = () => { if (mapRoute) localStorage.rota = JSON.stringify(mapRoute); else delete localStorage.rota; routeNow(); };
+// A tecla no jogo também anda na rota, com qualquer tela aberta aqui
+const mapAgain = () => { if (tool === "map") { drawMap(); return true; } };
 const wayGates = () => ROTA.gates(POINTS, mapRead.ways), spotBy = (id) => POINTS.find((p) => p.id === id) || null;
 const routeLeft = () => (mapRoute ? mapRoute.order.filter((id) => !mapDone.has(id)).map(spotBy).filter(Boolean) : []);
 const routeStops = (r, camp) => POINTS.filter((p) => p.r === r && (p.c === "altar" || (camp && p.c === "camp")) && !mapDone.has(p.id));
@@ -43,7 +45,7 @@ function routeStep(p) {
   const old = mapRoute.order.filter((id) => mapDone.has(id)), jumped = mapRoute.order.indexOf(p.id) > mapRoute.order.indexOf(left[0].id);
   mapRoute.at = p.id; if (jumped) mapRoute.order = [...old, ...ROTA.plan(left, wayGates(), p).map((x) => x.id)]; saveRoute();
 }
-function skipStop() { const [a] = routeLeft(); mapRoute.order = [...mapRoute.order.filter((id) => id !== a.id), a.id]; saveRoute(); drawMap(); routeView(); }
+function skipStop() { const [a] = routeLeft(); mapRoute.order = [...mapRoute.order.filter((id) => id !== a.id), a.id]; saveRoute(); if (mapAgain()) routeView(); }
 // Mostra de onde sair e a próxima parada, juntas
 function routeView() {
   const [a] = routeLeft(); if (!a) return; const l = ROTA.leg(spotBy(mapRoute.at), a, wayGates()), b = l.via || spotBy(mapRoute.at) || a, m = 170;
@@ -55,7 +57,7 @@ function routeText(l) {
 }
 function routeBox() {
   const regions = Object.keys(EVENTS.REGIONS).filter((r) => EV_REGION[r]), left = routeLeft();
-  if (mapRoute) return h("div", { className: "rbox" }, h("h3", {}, "Rota em " + regionName(mapRoute.r)), h("progress", { max: mapRoute.order.length, value: mapRoute.order.length - left.length, "aria-label": "Paradas feitas" }), h("p", { className: "small dim" }, `Faltam ${left.length} de ${mapRoute.order.length} paradas. O caminho é em linha reta: montanha e rio podem pedir uma volta.`), h("div", { className: "row" }, h("button", { onclick: () => { mapPick = ""; drawMap(); routeView(); } }, "Ver a próxima"), h("button", { onclick: stopRoute }, "Parar a rota")));
+  if (mapRoute) return h("div", { className: "rbox" }, h("h3", {}, "Rota em " + regionName(mapRoute.r)), h("progress", { max: mapRoute.order.length, value: mapRoute.order.length - left.length, "aria-label": "Paradas feitas" }), h("p", { className: "small dim" }, `Faltam ${left.length} de ${mapRoute.order.length} paradas. O caminho é em linha reta: montanha e rio podem pedir uma volta.`), noticePrefs.on && h("label", { className: "row small" }, h("input", { type: "checkbox", checked: noticePrefs.route, onchange: (e) => { noticePrefs.route = e.target.checked; saveNotice(); routeNow(); drawMap(); } }), "Mostrar a parada por cima do jogo"), routeOver() && keyPrefs.route && h("p", { className: "small dim" }, `No jogo, ${keyPrefs.route} marca como feita e Shift+${keyPrefs.route} pula. `, h("button", { className: "link", onclick: keysDialog }, "Trocar a tecla")), h("div", { className: "row" }, h("button", { onclick: () => { mapPick = ""; drawMap(); routeView(); } }, "Ver a próxima"), h("button", { onclick: stopRoute }, "Parar a rota")));
   const camp = mapPrefs.camp !== false, n = Object.fromEntries(regions.map((r) => [r, routeStops(r, camp).length])), r = n[mapPrefs.rr] ? mapPrefs.rr : regions.find((x) => n[x]);
   return h("div", { className: "rbox" }, h("h3", {}, "Rota dos altares"), r ? [h("p", { className: "small dim" }, "Um caminho curto pelo que falta em uma região, começando no teletransporte mais perto."),
     h("div", { className: "row" }, h("select", { id: "rreg", className: "grow", "aria-label": "Região da rota", onchange: (e) => { mapPrefs.rr = e.target.value; saveMapPrefs(); } }, regions.map((x) => h("option", { value: x, selected: x === r, disabled: !n[x] }, `${regionName(x)} (${n[x] ? "faltam " + n[x] : "completa"})`))), h("button", { className: "primary", onclick: () => startRoute($("#rreg").value, camp) }, "Traçar rota")),
@@ -101,7 +103,7 @@ function showMap(what) {
 }
 function mark(p) {
   const off = mapDone.delete(p.id), rid = (k) => { mapRead[k] = mapRead[k].filter((x) => x !== p.id); }; rid("auto"); rid("no"); if (off) { if (p.c === "camp") mapRead.no.push(p.id); } else mapDone.add(p.id);
-  saveMarks(); if (!off) routeStep(p); drawMap();
+  saveMarks(); if (!off) routeStep(p); mapAgain();
 }
 function nextSpot(p) { let best = null, d = Infinity; for (const o of allSpots()) if (o.c === p.c && o !== p && !mapDone.has(o.id)) { const q = Math.hypot(o.x - p.x, o.y - p.y); if (q < d) { d = q; best = o; } } return best; }
 

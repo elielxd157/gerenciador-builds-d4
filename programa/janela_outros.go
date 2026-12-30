@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -49,9 +50,50 @@ func showNotices(n notice) error {
 	return json.NewEncoder(f).Encode(n)
 }
 
+// Nos testes, a tecla apertada vem de um arquivo com o nome do que ela faz.
+var fakeKeys struct {
+	sync.Mutex
+	once sync.Once
+	hit  map[string]func()
+}
+
+func setKey(id int, name string, hit func()) error {
+	if keyCodes[name] == 0 && name != "" {
+		return errKey
+	}
+	fakeKeys.Lock()
+	defer fakeKeys.Unlock()
+	if fakeKeys.hit == nil {
+		fakeKeys.hit = map[string]func(){}
+	}
+	what := [...]string{"", "ia", "janela", "feito", "pular"}[id]
+	if delete(fakeKeys.hit, what); name != "" {
+		fakeKeys.hit[what] = hit
+	}
+	fakeKeys.once.Do(func() {
+		go func() {
+			p := os.Getenv("D4BUILDS_TELA") + ".tecla"
+			for ; ; time.Sleep(50 * time.Millisecond) {
+				b, err := os.ReadFile(p)
+				if err != nil || os.Remove(p) != nil {
+					continue
+				}
+				fakeKeys.Lock()
+				f := fakeKeys.hit[strings.TrimSpace(string(b))]
+				fakeKeys.Unlock()
+				if f != nil {
+					f()
+				}
+			}
+		}()
+	})
+	return nil
+}
+
 func run(s *server, url, _ string) {
 	done := make(chan struct{})
 	s.up.quit = func() { close(done) }
+	s.flip = func() { s.isOver(!s.over.Load()) }
 	fmt.Println("Aberto em " + url)
 	openURL(url)
 	<-done
@@ -129,5 +171,7 @@ func handsIdle() time.Duration {
 	}
 	return 0
 }
+
+func gameOpen() bool { return fakeScreen() != nil }
 
 func systemName() string { return runtime.GOOS }

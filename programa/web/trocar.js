@@ -11,13 +11,14 @@ async function lookUpdate(force) {
 }
 function drawUpdate() {
   const box = (...kids) => [h("div", { className: "read" }, ...kids)];
-  $("#upd").replaceChildren(...(upd.online ? box(h("p", { className: "small" }, "Saiu a versão ", h("b", {}, upd.online.version), ". ", watching ? "Ela é obrigatória: atualize quando parar de acompanhar o jogo." : "É preciso atualizar."), h("button", { className: "primary", onclick: () => { updLater = false; mustUpdate(true); } }, "Atualizar agora"))
-    : upd.found ? box(h("p", { className: "small" }, "Versão nova na pasta Downloads: ", h("b", {}, upd.found.version)), h("button", { className: "primary", onclick: () => askSwap() }, "Trocar agora"))
-    : upd.newer ? box(h("p", { className: "small warn" }, `Você abriu uma versão antiga. Neste computador já foi usada a ${upd.newer}.`)) : []));
+  const fresh = dataNew ? box(h("p", { className: "small" }, "Chegaram dados novos do jogo."), h("button", { onclick: useData }, "Usar agora")) : [];
+  $("#upd").replaceChildren(...(upd?.online ? box(h("p", { className: "small" }, "Saiu a versão ", h("b", {}, upd.online.version), ". ", watching ? "Ela é obrigatória: atualize quando parar de acompanhar o jogo." : "É preciso atualizar."), h("button", { className: "primary", onclick: () => { updLater = false; mustUpdate(true); } }, "Atualizar agora"))
+    : upd?.found ? box(h("p", { className: "small" }, "Versão nova na pasta Downloads: ", h("b", {}, upd.found.version)), h("button", { className: "primary", onclick: () => askSwap() }, "Trocar agora"))
+    : upd?.newer ? box(h("p", { className: "small warn" }, `Você abriu uma versão antiga. Neste computador já foi usada a ${upd.newer}.`)) : fresh));
 }
 // A tela cobre o programa inteiro até atualizar. Não aparece no meio do jogo nem por cima de algo que a pessoa está preenchendo.
 function mustUpdate(now) {
-  if (!upd?.online || $("#must") || (!now && (watching || updLater || $("#dlg").open))) return;
+  if (!upd?.online || $("#must") || (!now && (watching || over.on || updLater || $("#dlg").open))) return;
   if ($("#dlg").open) close();
   const { version: v, notes = [], size } = upd.online, mb = (n) => (n / 1048576).toFixed(1).replace(".", ",");
   const bar = h("progress", { max: size, value: 0, "aria-label": "Quanto já baixou" }), step = h("p", { className: "small dim", role: "status" }), foot = h("div", { className: "end" });
@@ -60,7 +61,7 @@ async function versionDialog() {
   if (upd.online) { updLater = false; return mustUpdate(true); }
   if (upd.found) return askSwap();
   const pick = h("input", { type: "file", accept: ".zip", hidden: true, onchange: () => { const f = pick.files[0]; if (f) { close(); swapNow(f); } } });
-  dialog(h("div", { className: "stack" }, h("h2", {}, "Versão " + upd.version), h("p", {}, upd.net ? "Não achei versão mais nova. O programa procura sozinho quando abre e de tempos em tempos." : "Não achei versão mais nova na pasta Downloads."),
+  dialog(h("div", { className: "stack" }, h("h2", {}, "Versão " + upd.version), h("p", {}, seasonLine()), h("p", {}, upd.net ? "Não achei versão mais nova. O programa procura sozinho quando abre e de tempos em tempos." : "Não achei versão mais nova na pasta Downloads."),
     h("p", { className: "small dim" }, "Se você baixou um zip mais novo à mão, ele aparece aqui quando estiver na pasta Downloads. Se ele foi para outra pasta, escolha o arquivo."), pick,
     h("div", { className: "end" }, cancel("Fechar"), upd.on && h("button", { onclick: () => pick.click() }, "Escolher o zip"))));
 }

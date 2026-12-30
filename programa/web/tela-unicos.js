@@ -81,7 +81,7 @@ function drawUniques() {
   }
   const ranks = UNIQ.rank(miss, real, cls), mythMiss = miss.filter((x) => UNIQ.from(x).kind === "mythic"), loose = miss.filter((x) => UNIQ.from(x).kind !== "mythic" && UNIQ.from(x).kind !== "boss"), pick = (k) => { uqBoss = k; uqQ = ""; drawUniques(); m.scrollTop = 0; };
   const row = (k, name, l) => { const n = l && l.filter(fits).length, w = l ? l.filter((x) => miss.includes(x)).length : 0; return h("button", { "aria-pressed": String(!q && uqBoss === k), onclick: () => pick(k) }, h("span", { className: "grow" }, name), w > 0 && h("span", { className: "uqw small" }, w === 1 ? "1 que falta" : `${w} que faltam`), l && h("span", { className: "small dim" }, String(n))); };
-  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Únicos por chefe"), h("p", { className: "dim" }, "O que cada chefe pode dar para a sua classe")), h("button", { onclick: () => showMap("lair") }, "Ver os covis no mapa")), tabs,
+  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Únicos por chefe"), h("p", { className: "dim" }, "O que cada chefe pode dar para a sua classe")), h("button", { onclick: () => showMap("lair") }, "Ver os covis no mapa")), tabs, seasonNote(),
     h("div", { className: "ogrid" }, h("section", { className: "stack" },
       h("div", { className: "row" }, field("Classe", h("select", { onchange: (e) => { uq.cls = +e.target.value; saveUq(); drawUniques(); } }, h("option", { value: -1, selected: cls < 0 }, "Todas"), CLASSES.map((n, i) => h("option", { value: i, selected: i === cls }, n)))),
         field("Peça", h("select", { onchange: (e) => { uq.slot = e.target.value; saveUq(); drawUniques(); } }, h("option", { value: "" }, "Todas"), Object.entries(UQ_SLOT).map(([k, n]) => h("option", { value: k, selected: k === uq.slot }, n))))),
@@ -91,7 +91,7 @@ function drawUniques() {
         mythMiss.length > 0 && h("p", {}, "Qualquer chefe da lista: ", mythMiss.map((x) => x.p + " (mítico)").join(", ")), loose.length > 0 && h("p", {}, "Sem chefe próprio: ", loose.map((x) => x.p).join(", "))),
       h("div", { className: "uql", role: "group", "aria-label": "Chefes" }, row("", "Todos os chefes", real), LOOT.bosses.map((b) => row(b.k, b.p, real.filter((x) => UNIQ.has(b.u, x)))), row("belial", "Belial"))),
     h("section", {}, body,
-      h("div", { className: "small dim stack", style: "gap:4px;margin-top:22px" }, h("p", {}, "Listas da temporada 16, do OP.GG e do D4Guides, comparadas uma com a outra. Uma temporada nova pede uma versão nova do programa."), h("p", {}, "Nenhum dos dois publica a chance de cada item, por isso não há porcentagem aqui. O número ao lado do chefe é quantos únicos da lista dele servem para a classe."), h("p", {}, "O Corrupted Reaper, perto de Zarbinzet, ficou de fora: a lista dele ainda não foi confirmada.")))));
+      h("div", { className: "small dim stack", style: "gap:4px;margin-top:22px" }, h("p", {}, `Listas da temporada ${LOOT.season}, do OP.GG e do D4Guides, comparadas uma com a outra.`), h("p", {}, "Nenhum dos dois publica a chance de cada item, por isso não há porcentagem aqui. O número ao lado do chefe é quantos únicos da lista dele servem para a classe."), h("p", {}, "O Corrupted Reaper, perto de Zarbinzet, ficou de fora: a lista dele ainda não foi confirmada.")))));
   m.scrollTop = top;
   if (typing) { const i = $("#uqq"); i.focus(); i.setSelectionRange(uqQ.length, uqQ.length); }
 }

@@ -1,12 +1,17 @@
 "use strict";
 // Avisos por cima do jogo e o aviso de cada item lido. As escolhas ficam neste computador.
-const NOTICE0 = { on: true, item: true, goal: true, stage: true, corner: "tl", sound: true, strip: false, lead: { hell: 5, hellx: null, boss: 15, legion: 5 } };
-const noticePrefs = (() => { try { const p = JSON.parse(localStorage.avisos || "{}"); return { ...NOTICE0, ...p, lead: { ...NOTICE0.lead, ...p.lead } }; } catch { return structuredClone(NOTICE0); } })();
+const NOTICE0 = { on: true, item: true, goal: true, stage: true, route: true, corner: "tl", sound: "sino", vol: 60, voice: false, strip: "soon", when: "", boss: null, once: [], lead: { hell: [5], hellx: [], boss: [15, 5, 0], legion: [5] } };
+// boss: só estes chefes; null: todos. once: começos marcados com o sino, um a um. when "game": só com o jogo aberto
+const noticePrefs = (() => { try { const p = JSON.parse(localStorage.avisos || "{}"); 
+  // Como era guardado antes: um horário por evento, e som e faixa só ligados ou desligados
+  for (const [k, v] of Object.entries(p.lead || {})) if (!Array.isArray(v)) p.lead[k] = v == null ? [] : [v];
+  if (typeof p.sound === "boolean") p.sound = p.sound ? NOTICE0.sound : ""; if (typeof p.strip === "boolean") p.strip = p.strip ? "all" : NOTICE0.strip;
+  return { ...NOTICE0, ...p, lead: { ...NOTICE0.lead, ...p.lead } }; } catch { return structuredClone(NOTICE0); } })();
 const saveNotice = () => { localStorage.avisos = JSON.stringify(noticePrefs); };
 // Sem o programa na frente, vai por cima do jogo; com ele na frente, basta o aviso da própria tela
 async function notice(id, title, text, tone, { secs = 9, sound = false, force = false } = {}) {
   if (!force && (!noticePrefs.on || document.hasFocus())) { if (secs && title && document.hasFocus()) toast(title + ". " + text, 7000); return; }
-  await call("/api/notice", { method: "POST", body: JSON.stringify({ id, title, text, tone, secs, corner: noticePrefs.corner, sound: sound && noticePrefs.sound }) });
+  await call("/api/notice", { method: "POST", body: JSON.stringify({ id, title, text, tone, secs, corner: noticePrefs.corner, sound }) });
 }
 const quietly = (p) => p.catch((e) => console.error(e));
 
@@ -40,20 +45,28 @@ async function tellItem(who, p, it) {
 
 const CORNERS = [["tl", "Em cima, à esquerda"], ["tr", "Em cima, à direita"], ["bl", "Embaixo, à esquerda"], ["br", "Embaixo, à direita"]];
 const tick = (label, get, set) => h("label", { className: "own-l" }, h("input", { type: "checkbox", checked: get(), onchange: (e) => { set(e.target.checked); saveNotice(); } }), label);
+// Um botão para cada antecedência. O mais comum fica ligado de fábrica
+const LEADS = [[60, "1 hora"], [30, "30 min"], [15, "15 min"], [10, "10 min"], [5, "5 min"], [0, "Na hora"]];
+const LEAD_NAMES = { hell: "Maré Infernal", hellx: "Maré em Nahantu ou Skovos (expansão)", boss: "Chefe mundial", legion: "Legião" };
 function noticeDialog() {
-  const p = noticePrefs, msg = h("p", { className: "small dim", role: "status" }), again = () => { if (eventsOn) drawEvents(); };
-  const lead = (k, label) => h("label", { className: "row" }, h("span", { className: "grow" }, label), h("select", { "aria-label": "Aviso: " + label, onchange: (e) => { p.lead[k] = e.target.value === "" ? null : +e.target.value; saveNotice(); } },
-    [["", "Não avisar"], [0, "Quando começar"], [5, "5 min antes"], [10, "10 min antes"], [15, "15 min antes"], [30, "30 min antes"], [60, "1 hora antes"]].filter(([m]) => m === "" || m < EVENTS.KINDS[k].every / 6e4).map(([m, t]) => h("option", { value: m, selected: String(p.lead[k] ?? "") === String(m) }, t))));
-  dialog(h("div", { className: "stack" }, h("h2", {}, "Avisos por cima do jogo"),
-    h("p", { className: "small dim" }, "Aparecem no canto da tela, sem receber cliques e sem mexer no jogo. O jogo precisa estar em janela ou em tela cheia sem borda. Com este programa na frente, o aviso sai aqui mesmo."),
-    tick("Mostrar avisos por cima do jogo", () => p.on, (x) => { p.on = x; stripNow(); }),
+  const p = noticePrefs, msg = h("p", { className: "small dim", role: "status" }), again = () => { evTick(); if (eventsOn) drawEvents(); };
+  const chips = (label, opts, has, flip) => h("div", { className: "chips", role: "group", "aria-label": label }, opts.map(([v, t]) => { const b = h("button", { type: "button", "aria-pressed": String(has(v)), onclick: () => { flip(v); saveNotice(); for (const [i, [w]] of opts.entries()) b.parentNode.children[i].setAttribute("aria-pressed", String(has(w))); } }, t); return b; }));
+  const flip = (l, v) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
+  const lead = (k) => h("div", { className: "alead" }, h("b", {}, LEAD_NAMES[k]), chips("Avisar: " + LEAD_NAMES[k], LEADS.filter(([m]) => m < EVENTS.KINDS[k].every / 6e4), (m) => p.lead[k].includes(m), (m) => { p.lead[k] = flip(p.lead[k], m); }),
+    k === "boss" && [h("span", { className: "small dim" }, "Quais chefes"), chips("Quais chefes", EVENTS.BOSSES.map((b) => [b, b]), (b) => !p.boss || p.boss.includes(b), (b) => { const l = flip(p.boss || EVENTS.BOSSES, b); p.boss = l.length === EVENTS.BOSSES.length ? null : l; })]);
+  const pick = (label, k, opts) => field(label, h("select", { onchange: (e) => { p[k] = e.target.value; saveNotice(); if (k === "sound" && p.sound) quietly(playSound(p.sound, p.vol)); stripNow(); routeNow(); } }, opts.map(([v, t]) => h("option", { value: v, selected: v === p[k] }, t))));
+  dialog(h("div", { className: "stack" }, h("h2", {}, "Avisos e alarmes"),
+    h("p", { className: "small dim" }, "Aparecem por cima do jogo, no canto da tela, sem receber cliques. O jogo precisa estar em janela ou em tela cheia sem borda. O programa precisa ficar aberto; pode deixar minimizado."),
+    tick("Mostrar avisos por cima do jogo", () => p.on, (x) => { p.on = x; stripNow(); routeNow(); }), pick("Lugar na tela", "corner", CORNERS),
+    h("h3", {}, "Alarmes de eventos"), h("p", { className: "small dim" }, "Quanto antes avisar. Pode ligar mais de um; todos desligados, não avisa."), ["boss", "hell", "hellx", "legion"].map(lead),
+    h("p", { className: "small dim" }, "O nome do chefe é previsão. Para um evento só, use o sino na lista de próximos eventos."),
+    h("div", { className: "row" }, pick("Som", "sound", [...Object.entries(SOUND_NAMES), ["", "Sem som"]]), field("Volume", h("input", { type: "range", min: 5, max: 100, step: 5, value: p.vol, onchange: (e) => { p.vol = +e.target.value; saveNotice(); quietly(playSound(p.sound, p.vol)); } }))),
+    tick("Falar o alarme em voz alta", () => p.voice, (x) => { p.voice = x; if (x) sayAloud("Pronto. Vou falar os alarmes assim."); }),
+    h("div", { className: "row" }, pick("Contagem no canto da tela", "strip", [["", "Nunca"], ["soon", "Do primeiro alarme até começar"], ["all", "Sempre, com os três próximos"]]), pick("Quando tocar", "when", [["", "Sempre"], ["game", "Só com o jogo aberto"]])),
+    h("h3", {}, "Outros avisos"),
     tick("Dizer se guardo ou vendo cada item lido", () => p.item, (x) => { p.item = x; }),
     tick("Avisar quando eu cumprir uma meta", () => p.goal, (x) => { p.goal = x; }),
     tick("Avisar quando meus itens combinarem mais com outra etapa da build", () => p.stage, (x) => { p.stage = x; }),
-    tick("Deixar os próximos eventos sempre à vista", () => p.strip, (x) => { p.strip = x; stripNow(); }),
-    tick("Tocar um som nos avisos de evento", () => p.sound, (x) => { p.sound = x; }),
-    field("Lugar na tela", h("select", { onchange: (e) => { p.corner = e.target.value; saveNotice(); stripNow(); } }, CORNERS.map(([k, t]) => h("option", { value: k, selected: k === p.corner }, t)))),
-    h("h3", {}, "Avisar dos eventos"), lead("hell", "Maré Infernal"), lead("hellx", "Maré Infernal em Nahantu ou Skovos (expansão)"), lead("boss", "Chefe mundial"), lead("legion", "Legião"),
-    h("p", { className: "small dim" }, "Os avisos só saem com este programa aberto. Pode deixar minimizado."), msg,
-    h("div", { className: "end" }, h("button", { onclick: async () => { try { await notice("teste", "Aviso de teste", "É aqui que os avisos vão aparecer. Volte ao jogo para ver por cima dele.", "good", { secs: 15, sound: true, force: true }); msg.textContent = "Mandei um aviso de 15 segundos para o canto da tela."; } catch (e) { msg.textContent = e.message; } } }, "Testar aviso"), h("button", { className: "primary", onclick: () => { close(); again(); } }, "Pronto"))));
+    tick("Mostrar a próxima parada da rota do mapa", () => p.route, (x) => { p.route = x; routeNow(); }), msg,
+    h("div", { className: "end" }, h("button", { onclick: async () => { try { const own = await playSound(p.sound, p.vol); if (p.voice) sayAloud("Alarme de teste"); await notice("teste", "Alarme de teste", "É aqui que os avisos vão aparecer. Volte ao jogo para ver por cima dele.", "boss", { secs: 15, sound: !own, force: true }); msg.textContent = "Mandei um aviso de 15 segundos para o canto da tela."; } catch (e) { msg.textContent = e.message; } } }, "Testar"), h("button", { className: "primary", onclick: () => { close(); again(); } }, "Pronto"))));
 }

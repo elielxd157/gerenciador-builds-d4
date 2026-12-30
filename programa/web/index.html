@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<nav id="over" aria-label="Menu por cima do jogo"></nav>
 <aside id="side">
   <button id="bWatch" aria-pressed="false"><i></i><span>Acompanhar o jogo</span></button>
   <p id="wmsg" class="small dim"></p>
@@ -24,10 +25,12 @@
     <button id="bObol" data-i="obol">Curiosidades</button>
     <h2>Builds</h2>
     <button id="bGuides" data-i="guides">Guias do Maxroll</button>
+    <button id="bCmp" data-i="cmp">Comparar builds</button>
   </div>
   <div class="row mine-h"><h1 class="grow">Minhas builds</h1><button id="bImport">Importar</button><button id="bNew" data-i="plus" aria-label="Criar vazia" title="Criar vazia"></button></div>
   <input id="q" type="search" placeholder="Buscar por nome, classe ou site" aria-label="Buscar build">
   <nav id="list" aria-label="Builds salvas"></nav>
+  <button id="bKeys" class="quiet small"></button>
   <button id="ver" class="quiet small"></button>
   <button id="bReport" class="quiet small">Relatar problema</button>
 </aside>
@@ -40,6 +43,10 @@
 <script src="importar.js"></script>
 <script src="personagem.js"></script>
 <script src="ocr/tesseract.min.js"></script>
+<script src="temporada.js"></script>
+<script src="filtro-dados.js"></script>
+<script src="filtro.js"></script>
+<script src="tela-filtro.js"></script>
 <script src="lugar.js"></script>
 <script src="bolsa.js"></script>
 <script src="marca.js"></script>
@@ -51,6 +58,8 @@
 <script src="icones.js"></script>
 <script src="atualizar.js"></script>
 <script src="tela-atualizar.js"></script>
+<script src="comparar.js"></script>
+<script src="tela-comparar.js"></script>
 <script src="progressao.js"></script>
 <script src="tela-engastes.js"></script>
 <script src="tela-limpeza.js"></script>
@@ -71,15 +80,18 @@
 <script src="dados-ia.js"></script>
 <script src="conversa.js"></script>
 <script src="acompanhar.js"></script>
+<script src="eventos-dados.js"></script>
 <script src="eventos.js"></script>
 <script src="mapa-dados.js"></script>
 <script src="olho-mapa.js"></script>
 <script src="mapa-eventos.js"></script>
+<script src="som.js"></script>
 <script src="aviso.js"></script>
 <script src="tela-eventos.js"></script>
 <script src="pontos-dados.js"></script>
 <script src="rota.js"></script>
 <script src="tela-mapa.js"></script>
+<script src="tecla.js"></script>
 <script src="curiosidades-dados.js"></script>
 <script src="curiosidades.js"></script>
 <script src="tela-curiosidades.js"></script>
@@ -100,6 +112,7 @@
 <script src="tela-agora.js"></script>
 <script src="backup.js"></script>
 <script src="etapa.js"></script>
+<script src="tela-dados.js"></script>
 <script src="trocar.js"></script>
 <script src="app.js"></script>
 </body>

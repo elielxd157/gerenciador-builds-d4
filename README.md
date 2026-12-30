@@ -13,8 +13,9 @@ Se o Windows avisar que o programa é desconhecido, clique em **Mais informaçõ
 
 ## O que ele faz
 
-- Traz builds do Maxroll e mostra os itens, as habilidades e a excelência como no jogo.
+- Traz builds do Maxroll e mostra os itens, as habilidades e a excelência como no jogo. Também compara duas builds.
 - Lê na tela o que você está usando e diz o que falta para a build.
+- Abre por cima do jogo com a tecla F8.
 - Avisa da Maré Infernal, da Legião e do chefe mundial.
 - Tem um mapa com altares, fortalezas e teletransportes, e traça a rota pelo que falta.
 - Mostra qual chefe dá cada item único e onde gastar os óbolos.

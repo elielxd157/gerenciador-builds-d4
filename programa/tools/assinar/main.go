@@ -1,14 +1,18 @@
 // assinar monta o zip de uma versão com a assinatura que o botão "Trocar agora" confere (trocar.go).
 // Também escreve dist/versao.json, o aviso assinado que o programa lê no GitHub (rede.go), com as linhas de novidades.txt.
 // Uso: go run ./tools/assinar CARIMBO [EXE ZIP], com o carimbo no formato AAAAMMDDhhmm, o mesmo de -X main.stamp.
+// Dados da temporada: go run ./tools/assinar dados, com a versão que está em web/temporada.js. Escreve dist/dados.json e dist/dados.zip.
 // A chave fica em chave-da-versao.key, na pasta do projeto. Quem tiver a chave pode fazer versões que o programa aceita:
 // não publique. Se ela se perder, gere outra (basta apagar o arquivo), troque versionKey em trocar.go e troque o exe à mão uma vez.
 package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -41,6 +45,10 @@ func main() {
 	key := ed25519.NewKeyFromSeed(seed)
 	fmt.Println("versionKey:", base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey)))
 	if len(os.Args) < 2 {
+		return
+	}
+	if os.Args[1] == "dados" {
+		signData(key)
 		return
 	}
 	stamp := os.Args[1]
@@ -93,4 +101,37 @@ func main() {
 	news, _ := json.Marshal(map[string]string{"dados": string(data), "assinatura": base64.StdEncoding.EncodeToString(ed25519.Sign(key, append([]byte("d4builds-aviso|"), data...)))})
 	must(os.WriteFile(filepath.Join(filepath.Dir(to), "versao.json"), news, 0o644))
 	fmt.Println("zip pronto:", stamp)
+}
+
+// Os mesmos nomes de dataFiles, em dados.go. dados_test.go confere.
+var dataFiles = []string{"temporada.js", "eventos-dados.js", "unicos-dados.js", "curiosidades-dados.js", "pontos-dados.js", "mapa-dados.js", "filtro-dados.js", "catalog.json"}
+
+const dataFormat = 1
+
+func signData(key ed25519.PrivateKey) {
+	head, err := os.ReadFile("web/temporada.js")
+	must(err)
+	m := regexp.MustCompile(`\bv: "(20\d{10})"`).FindSubmatch(head)
+	if m == nil {
+		must(fmt.Errorf("web/temporada.js não diz a versão dos dados"))
+	}
+	when, err := time.Parse("200601021504", string(m[1]))
+	must(err)
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	for _, name := range dataFiles {
+		b, err := os.ReadFile(filepath.Join("web", name))
+		must(err)
+		w, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: when})
+		must(err)
+		_, err = w.Write(b)
+		must(err)
+	}
+	must(z.Close())
+	sum := sha256.Sum256(buf.Bytes())
+	data, _ := json.Marshal(map[string]any{"versao": string(m[1]), "formato": dataFormat, "tamanho": buf.Len(), "sha256": hex.EncodeToString(sum[:])})
+	news, _ := json.Marshal(map[string]string{"dados": string(data), "assinatura": base64.StdEncoding.EncodeToString(ed25519.Sign(key, append([]byte("d4builds-dados|"), data...)))})
+	must(os.WriteFile("dist/dados.zip", buf.Bytes(), 0o644))
+	must(os.WriteFile("dist/dados.json", news, 0o644))
+	fmt.Println("dados prontos:", string(m[1]), buf.Len()/1024, "KB")
 }

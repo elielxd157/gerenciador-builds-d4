@@ -1,6 +1,6 @@
 "use strict";
 // Horários dos eventos do jogo, calculados no computador, sem internet.
-// Regras do projeto d4-tracker (RadMageIRL, licença MIT), conferidas no jogo na temporada 16, em 02/12/2026.
+// Os começos e as ordens, que mudam com a temporada, estão em eventos-dados.js.
 // Horário é certeza; chefe e região são previsão; a arena do chefe só o mapa do jogo mostra, 1 hora antes.
 (function (root) {
   const MIN = 6e4, HOUR = 36e5, mod = (a, b) => ((a % b) + b) % b;
@@ -9,25 +9,7 @@
     scosglen: { n: "Scosglen", arena: "Caen Adar" }, fractured: { n: "Cimeiras Fraturadas", arena: "Crisol" }, steppes: { n: "Estepes Secas", arena: "Saraan Caldera" },
     kehjistan: { n: "Kehjistão", arena: "Seared Basin" }, hawezar: { n: "Hawezar", arena: "Fields of Desecration" }, nahantu: { n: "Nahantu", arena: "The Cauldron", x: true }, skovos: { n: "Skovos", arena: "Hatred's Mortar", x: true },
   };
-  // len: a Maré tem fim certo; chefe e Legião só aparecem como "agora" por alguns minutos
-  const KINDS = {
-    hell: { n: "Maré Infernal", every: HOUR, len: 55 * MIN, at: Date.UTC(2026, 11, 1, 18) },
-    hellx: { n: "Maré Infernal da expansão", every: HOUR, len: 55 * MIN, at: Date.UTC(2026, 11, 1, 17, 30) },
-    boss: { n: "Chefe mundial", every: 210 * MIN, len: 15 * MIN, at: Date.UTC(2026, 9, 24, 4) },
-    legion: { n: "Legião", every: 25 * MIN, len: 5 * MIN, at: Date.UTC(2026, 9, 24, 2) },
-  };
-  // hellx: a Blizzard anunciou que há sempre uma Maré em Nahantu ou Skovos; um print do jogo de 24/12 às 10:09 confirma a que começou às 09:30
-  const HELL = ["fractured", "scosglen", "steppes", "kehjistan", "hawezar"], HELL_PIN = [Date.UTC(2026, 11, 1, 18), 1];
-  const BOSSES = ["Ashava", "Azmodan", "Morte Errante", "Avareza"];
-  const ORDER = [0, 1, 1, 2, 2, 3, 3, 0, 0, 1, 1, 2, 2, 3, 0], BOSS_PIN = { at: Date.UTC(2026, 11, 1, 19, 30), i: 0 };
-  // Legião: um lugar de um destes dois grupos, que se alternam, e um da expansão, em ordem fixa.
-  // Conferido no print do jogo da Legião de 24/12 às 12:05: Haunted Wreckage e Viz-jun, como a regra dizia
-  // O terceiro nome é o lugar no mapa, quando o evento se chama de outro jeito
-  const SITES = [
-    [["Kor Dragan", "fractured"], ["Carrowcrest Ruins", "scosglen"], ["Dilapidated Aqueducts", "kehjistan"], ["Alcarnus", "kehjistan"]],
-    [["Haunted Wreckage", "hawezar"], ["Crusaders' Monument", "hawezar"], ["Norgoi Vigil", "steppes"], ["Temple of Rot", "steppes"]],
-  ], SITE_PIN = Date.UTC(2026, 2, 18, 5, 20);
-  const SITES_X = [["Siege of Chakhir Ruins", "nahantu", "Chakhir"], ["Of Souls and Spirits", "nahantu", "Viz-jun"], ["Cosmic Archives", "skovos"], ["Pirate Invasion", "skovos", "Cetos"]], SITE_X_PIN = Date.UTC(2026, 9, 24, 22);
+  const { KINDS, HELL, HELL_PIN, BOSSES, ORDER, BOSS_PIN, SECOND, SITES, SITE_PIN, SITES_X, SITE_X_PIN } = root.EVDATA || require("./eventos-dados.js");
 
   const steps = (from, to, every) => Math.round((to - from) / every);
   // Último começo até agora e o próximo
@@ -71,7 +53,7 @@
     if (k === "boss") {
       const p = bossPin(seen), boss = saw?.boss || BOSSES[ORDER[mod(p.i + steps(p.at, start, KINDS.boss.every), ORDER.length)]];
       // A cada 4 aparições vem um segundo chefe, em Nahantu ou Skovos
-      return { boss, bossSure: !!saw?.boss, regions: saw?.region ? [saw.region] : Object.keys(REGIONS).filter((r) => !REGIONS[r].x), sure: !!saw?.region, second: mod(start / 1000, 50400) === 10800, secondAt: saw?.second };
+      return { boss, bossSure: !!saw?.boss, regions: saw?.region ? [saw.region] : Object.keys(REGIONS).filter((r) => !REGIONS[r].x), sure: !!saw?.region, second: mod(start / 1000, SECOND[0]) === SECOND[1], secondAt: saw?.second };
     }
     const v = legionSeen(saw), site = SITES.flat().find((x) => x[0] === v.site), far = SITES_X.find((x) => x[0] === v.extra), sites = site ? [site] : SITES[mod(steps(SITE_PIN, start, KINDS.legion.every), 2)];
     return { sites, regions: [...new Set(sites.map((x) => x[1]))], sure: !!site, extra: far || SITES_X[mod(steps(SITE_X_PIN, start, KINDS.legion.every), 4)], extraSure: !!far };
@@ -80,11 +62,19 @@
   function coming(now, hours, kinds = Object.keys(KINDS)) {
     return kinds.flatMap((k) => { const out = []; for (let t = next(k, now); t < now + hours * HOUR; t += KINDS[k].every) out.push({ k, start: t }); return out; }).sort((a, b) => a.start - b.start);
   }
-  // Avisos na hora de dar. want: { tipo: minutos antes, 0 = quando começar, null = não avisar }; done: chaves já avisadas.
-  // Passou de 3 minutos (computador dormindo), não avisa mais.
-  function due(now, want, done) {
-    return Object.keys(KINDS).filter((k) => Number.isFinite(want[k])).map((k) => { const lead = want[k] * MIN, start = lead ? next(k, now) : last(k, now); return { k, start, key: k + start, late: now - (start - lead) }; })
-      .filter((x) => x.late >= 0 && x.late < Math.min(3 * MIN, want[x.k] ? want[x.k] * MIN : Infinity) && !done.includes(x.key));
+  // Avisos na hora de dar. want: { tipo: [minutos antes, 0 = quando começar] }; once: começos marcados um a um, "tipo" + começo;
+  // done: chaves já avisadas. Passou de 3 minutos (computador dormindo), não avisa mais. Um aviso por tipo de cada vez
+  const ONCE = [10, 0];
+  function due(now, want, done, once = []) {
+    const out = [];
+    for (const k of Object.keys(KINDS)) {
+      const own = once.filter((x) => x.startsWith(k) && /^\d+$/.test(x.slice(k.length))).map((x) => +x.slice(k.length)), hits = [];
+      const see = (start, m) => { const late = now - (start - m * MIN), key = k + start + ":" + m; if (late >= 0 && late < Math.min(3 * MIN, m ? m * MIN : Infinity) && !done.includes(key)) hits.push({ k, start, key, late, m }); };
+      for (const m of new Set(want[k] || [])) see(m ? next(k, now) : last(k, now), m);
+      for (const start of own) for (const m of ONCE) if (!(want[k] || []).includes(m)) see(start, m);
+      if (hits.length) { const [x] = hits.sort((p, q) => p.m - q.m); out.push({ ...x, keys: hits.map((q) => q.key) }); }
+    }
+    return out;
   }
   // Guarda o que ainda pode servir: dois dias, e o último chefe visto, que acerta a ordem
   function prune(seen, now) {

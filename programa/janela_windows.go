@@ -92,8 +92,8 @@ func run(s *server, url, root string) {
 	sw, _, _ := metrics.Call(0)
 	sh, _, _ := metrics.Call(1)
 	size := func(want float64, screen uintptr) uint { return uint(math.Min(want*scale, float64(screen)*0.92)) }
-	// Atrás do jogo a janela continua acompanhando, em vez de dormir
-	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding")
+	// Atrás do jogo a janela continua acompanhando, em vez de dormir, e o som dos alarmes toca sem precisar de um clique
+	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --autoplay-policy=no-user-gesture-required")
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:  filepath.Join(root, "janela"),
 		AutoFocus: true,
@@ -117,6 +117,8 @@ func run(s *server, url, root string) {
 		setFront.Call(hwnd)
 	}
 	s.up.quit = func() { w.Dispatch(w.Terminate) }
+	panel.start(hwnd, scale, root, w.Dispatch, s.isOver)
+	s.flip = panel.flip
 	w.Navigate(url)
 	w.Run()
 	time.Sleep(300 * time.Millisecond) // deixa terminar uma gravação em andamento

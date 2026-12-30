@@ -109,8 +109,8 @@ func TestCaixaDePergunta(t *testing.T) {
 		t.Error("aceitou uma tecla fora da lista")
 	}
 	time.Sleep(time.Second)
-	if askBox.held != askKeys["F9"] {
-		t.Fatal("não reservou a tecla", askBox.held)
+	if keyRing.l[keyAsk].held != keyCodes["F9"] {
+		t.Fatal("não reservou a tecla", keyRing.l[keyAsk].held)
 	}
 	step("abre") // F9
 	if !until(func() bool { now, _, _ := getFront.Call(); return askBox.open && now == askBox.hwnd }) {
@@ -141,7 +141,7 @@ func TestCaixaDePergunta(t *testing.T) {
 	}
 	setAskKey("", asked)
 	time.Sleep(700 * time.Millisecond)
-	if askBox.held != 0 {
+	if keyRing.l[keyAsk].held != 0 {
 		t.Error("não soltou a tecla")
 	}
 }

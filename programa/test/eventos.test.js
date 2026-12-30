@@ -46,15 +46,19 @@ test("Legião: os dois lugares, e de qual horário é o que o mapa mostra", () =
   // Como era guardado antes: um nome só
   assert.deepEqual([E.legionSeen("Alcarnus"), E.legionSeen("Cosmic Archives"), E.legionSeen()], [{ site: "Alcarnus" }, { extra: "Cosmic Archives" }, {}]);
 });
-test("avisos: na hora, uma vez só, e nada atrasado", () => {
-  const w = { boss: 15, legion: 5, hell: 0, hellx: null }, at = t("2026-12-24T06:30:00"), ks = (now, done = []) => E.due(now, w, done).map((x) => x.k).sort();
+test("alarmes: na hora, uma vez só, e nada atrasado", () => {
+  const w = { boss: [15], legion: [5], hell: [0], hellx: [] }, at = t("2026-12-24T06:30:00"), ks = (now, done = []) => E.due(now, w, done).map((x) => x.k).sort();
   assert.deepEqual(ks(at - 16 * M).includes("boss"), false); assert.ok(ks(at - 15 * M).includes("boss")); assert.ok(ks(at - 13 * M).includes("boss")); assert.ok(!ks(at - 11 * M).includes("boss"));
-  assert.ok(!ks(at - 15 * M, ["boss" + at]).includes("boss"));
+  assert.ok(!ks(at - 15 * M, [`boss${at}:15`]).includes("boss"));
   assert.ok(ks(t("2026-12-24T07:00:10")).includes("hell")); assert.ok(!ks(t("2026-12-24T07:04:00")).includes("hell")); assert.ok(!ks(t("2026-12-24T06:59:59")).includes("hell"));
-  // Um dia inteiro, olhando a cada 5 segundos: cada começo avisa exatamente uma vez
-  const done = [], n = {}; for (let now = t("2026-12-24T00:00:01"); now < t("2026-12-25T00:00:01"); now += 5000) for (const x of E.due(now, w, done)) { done.push(x.key); n[x.k] = (n[x.k] || 0) + 1; }
-  assert.equal(n.hell, 24); assert.ok(n.boss === 7 || n.boss === 6); assert.ok(n.legion === 57 || n.legion === 58); assert.ok(!n.hellx);
+  // Um dia inteiro, olhando a cada 5 segundos: cada começo avisa exatamente uma vez por antecedência
+  const day = (want, once) => { const done = [], n = {}; for (let now = t("2026-12-24T00:00:01"); now < t("2026-12-25T00:00:01"); now += 5000) for (const x of E.due(now, want, done, once)) { done.push(...x.keys); n[x.k] = (n[x.k] || 0) + 1; } return n; };
+  const n = day(w); assert.equal(n.hell, 24); assert.ok(n.boss === 7 || n.boss === 6); assert.ok(n.legion === 57 || n.legion === 58); assert.ok(!n.hellx);
+  const m = day({ boss: [60, 15, 5, 0], hell: [15, 0] }); assert.ok(m.boss >= 26 && m.boss <= 28, m.boss); assert.ok(m.hell === 48 || m.hell === 47); assert.ok(!m.legion);
   assert.ok(E.coming(at - 1, 1).slice(0, 2).some((x) => x.k === "boss")); assert.equal(E.span(3725e3), "1 h 02 min"); assert.equal(E.span(65e3), "1 min 05 s"); assert.equal(E.span(31 * M), "31 min");
+  // Marcado um a um: 10 minutos antes e na hora, só aquele, sem repetir o que o tipo já avisa
+  assert.deepEqual(day({}, ["boss" + at]), { boss: 2 }); assert.deepEqual(E.due(at - 10 * M, {}, [], ["boss" + at]).map((x) => [x.k, x.start, x.m]), [["boss", at, 10]]);
+  assert.equal(E.due(at + 1000, { boss: [0] }, [], ["boss" + at]).length, 1); assert.deepEqual(E.due(at, {}, [], ["hellx" + at]).map((x) => x.k), ["hellx"], "hellx não é hell");
 });
 test("mapa: todo lugar tem ponto, dentro da área certa", () => {
   const D = require("../web/mapa-dados.js"), poly = (s) => s.split(" ").map((q) => q.split(",").map(Number));

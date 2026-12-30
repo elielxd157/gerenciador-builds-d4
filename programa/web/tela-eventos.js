@@ -1,5 +1,7 @@
 "use strict";
 // Tela Eventos: Maré Infernal, chefe mundial e Legião, com relógio e lugar. O mapa está em mapa-eventos.js.
+// evLast: o último alarme que saiu, para a tecla do jogo abrir direto nele
+let evLast = null;
 let eventsOn = false, evClock = null, evHours = 6;
 let evSeen = (() => { try { return EVENTS.prune(JSON.parse(localStorage.eventosVistos || "{}"), Date.now()); } catch { return {}; } })();
 const evTold = (() => { try { return JSON.parse(localStorage.eventosAvisados || "[]"); } catch { return []; } })();
@@ -25,26 +27,44 @@ function evNotice({ k, start }, now = Date.now()) {
   const guess = k === "boss" && !d.bossSure ? "Chefe por previsão. " : "", second = k === "boss" && d.second ? " Há um segundo chefe em Nahantu ou Skovos." : "";
   return [`${evTitle(k, d)} ${when}`, guess + whereText(k, start, d, now) + second + legionToo(k, d)];
 }
-// Linha fixa no canto da tela, para quem liga essa opção
-let stripText = "";
+// Contagem no canto da tela: os três próximos, ou só o que tem alarme e está chegando
+const evWanted = (k, start) => k !== "boss" || !noticePrefs.boss || noticePrefs.boss.includes(EVENTS.detail(k, start, evSeen).boss);
+let stripText = "", evGame = true;
 function stripNow() {
-  const on = noticePrefs.on && noticePrefs.strip, now = Date.now();
-  const line = (k) => { const s = EVENTS.status(k, now), d = EVENTS.detail(k, s.start, evSeen), left = Math.ceil(((s.on ? s.end : s.start) - now) / 6e4), t = left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")}` : left + " min";
-    return k === "hell" ? `Maré: ${regionName(d.regions[0])}, ${s.on ? "acaba" : "começa"} em ${t}` : k === "boss" ? `${d.boss}: ${s.on ? "agora" : "em " + t}${d.sure ? ", " + regionName(d.regions[0]) : ""}` : `Legião: ${s.on ? "agora" : "em " + t}${d.sure || d.extraSure ? ", " + [d.sure && d.sites[0], d.extraSure && d.extra].filter(Boolean).map(sitePlace).join(" e ") : ""}`; };
-  const text = on ? ["hell", "boss", "legion"].map(line).join("\n") : "";
-  if (text === stripText) return;
-  stripText = text; quietly(call("/api/notice", { method: "POST", body: JSON.stringify({ id: "eventos", title: on ? "Próximos eventos" : "", text, tone: "", secs: 0, corner: noticePrefs.corner }) }));
+  const mode = noticePrefs.on && evGame ? noticePrefs.strip : "", now = Date.now(), sure = (r) => (r ? ", " + r : "");
+  const line = (k, s) => { const d = EVENTS.detail(k, s.start, evSeen), left = Math.ceil(((s.on ? s.end : s.start) - now) / 6e4), t = left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")}` : left + " min", hell = k === "hell" || k === "hellx";
+    return hell ? `Maré${k === "hell" ? ": " + regionName(d.regions[0]) : " da expansão" + sure(d.sure && regionName(d.regions[0]))}, ${s.on ? "acaba" : "começa"} em ${t}` : k === "boss" ? `${d.boss}: ${s.on ? "agora" : "em " + t}${sure(d.sure && regionName(d.regions[0]))}` : `Legião: ${s.on ? "agora" : "em " + t}${d.sure || d.extraSure ? ", " + [d.sure && d.sites[0], d.extraSure && d.extra].filter(Boolean).map(sitePlace).join(" e ") : ""}`; };
+  const soon = () => Object.keys(EVENTS.KINDS).map((k) => { const l = noticePrefs.lead[k], start = EVENTS.next(k, now), was = EVENTS.last(k, now), one = (t) => noticePrefs.once.includes(k + t), far = (t) => Math.max(0, ...(evWanted(k, t) ? l : []), ...(one(t) ? [10] : []));
+    // Começou há pouco: fica mais dois minutos, para dar tempo de olhar
+    return far(was) && now - was < 12e4 ? { k, s: { on: k === "boss" || k === "legion", start: was, end: was } } : far(start) && start - now <= far(start) * 6e4 ? { k, s: { on: false, start } } : null; })
+    .filter(Boolean).sort((a, b) => a.s.start - b.s.start).map(({ k, s }) => (s.start <= now && !s.on ? line(k, { on: false, start: now }).replace("começa em 0 min", "começou agora") : line(k, s)));
+  const l = mode === "all" ? ["hell", "boss", "legion"].map((k) => line(k, EVENTS.status(k, now))) : mode ? soon() : [], text = l.join("\n"), sent = text && text + noticePrefs.corner;
+  if (sent === stripText) return;
+  stripText = sent; quietly(call("/api/notice", { method: "POST", body: JSON.stringify({ id: "eventos", title: !text ? "" : mode === "all" ? "Próximos eventos" : "Está chegando", text, tone: mode === "all" ? "" : "boss", secs: 0, corner: noticePrefs.corner }) }));
+}
+// Toca, fala e mostra um alarme. Com o programa na frente, o som sai do mesmo jeito
+async function evAlarm(x, now) {
+  const [t, d] = evNotice(x, now), p = noticePrefs, k = keyPrefs.win; evLast = { k: x.k, at: now };
+  const own = await playSound(p.sound, p.vol); if (p.voice) setTimeout(() => sayAloud(t.replace(":", ",")), p.sound ? 1800 : 0);
+  await notice("ev-" + x.k, t, d + (k && !document.hasFocus() ? ` ${k} mostra no mapa.` : ""), TONE[x.k], { secs: 16, sound: !own });
 }
 // Roda sempre, com qualquer tela aberta
-function evTick() {
-  const now = Date.now(), list = EVENTS.due(now, noticePrefs.lead, evTold);
-  for (const x of list) {
-    evTold.push(x.key); if (evTold.length > 60) evTold.splice(0, evTold.length - 60);
-    const [t, d] = evNotice(x, now); quietly(notice("ev-" + x.k, t, d, TONE[x.k], { secs: 14, sound: true }));
-  }
-  if (list.length) localStorage.eventosAvisados = JSON.stringify(evTold);
-  stripNow();
-  const s = EVENTS.status("boss", now), b = $("#bEvents small"); if (b) b.textContent = s.on ? "Chefe mundial agora" : "Chefe em " + EVENTS.span(Math.ceil((s.start - now) / 6e4) * 6e4);
+async function evTick() {
+  const p = noticePrefs; if (p.when !== "game") evGame = true; else try { evGame = (await (await call("/api/jogo")).json()).open; } catch { evGame = true; }
+  // Daqui até guardar o que já saiu, nada espera: duas voltas juntas não repetem o alarme
+  const now = Date.now(), list = EVENTS.due(now, p.lead, evTold, p.once);
+  for (const x of list) evTold.push(...x.keys);
+  if (list.length) { if (evTold.length > 60) evTold.splice(0, evTold.length - 60); localStorage.eventosAvisados = JSON.stringify(evTold); }
+  // Um som de cada vez, quando dois eventos caem na mesma hora
+  if (p.on && evGame) (async () => { for (const x of list.filter((q) => p.once.includes(q.k + q.start) || evWanted(q.k, q.start))) { await evAlarm(x, now); if (list.length > 1) await new Promise((r) => setTimeout(r, 2500)); } })().catch((e) => console.error(e));
+  const old = p.once.filter((x) => +x.replace(/\D+/, "") > now - 6e5); if (old.length !== p.once.length) { p.once = old; saveNotice(); }
+  stripNow(); routeNow();
+  const s = EVENTS.status("boss", now), b = $("#bEvents small"); if (b) b.textContent = s.on ? "Chefe mundial agora" : "Chefe em " + EVENTS.span(Math.ceil((s.start - now) / 6e4) * 6e4).replace(" 00 s", "");
+}
+// O sino de um evento da lista: avisa 10 minutos antes e na hora, mesmo com os alarmes desse tipo desligados
+function evBell(x) {
+  const id = x.k + x.start, on = noticePrefs.once.includes(id), t = on ? "Tirar o alarme deste evento" : "Avisar deste evento, 10 min antes e na hora";
+  return h("button", { className: "bell", "aria-pressed": String(on), title: t, "aria-label": t, onclick: () => { noticePrefs.once = on ? noticePrefs.once.filter((q) => q !== id) : [...noticePrefs.once, id]; saveNotice(); stripNow(); drawEvents(); } }, icon("bell", 18));
 }
 function markSeen(k, start, v) {
   const m = (evSeen[k] ||= {}); if (!v) delete m[start]; else m[start] = v;
@@ -106,13 +126,13 @@ function drawEvents() {
   const m = $("#main"), now = Date.now(), rows = ["hell", "hellx", "boss", "legion"].map((k) => evRow(k, now)), top = m.scrollTop;
   const soon = EVENTS.coming(now, evHours).filter((x) => evHours <= 6 || x.k !== "legion");
   const first = !views.has("ev");
-  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Eventos"), h("p", { className: "dim" }, "Horários do seu computador")), h("button", { onclick: noticeDialog }, "Escolher avisos")),
+  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Eventos"), h("p", { className: "dim" }, "Horários do seu computador")), h("button", { onclick: noticeDialog }, "Escolher alarmes")),
     h("p", { id: "readmsg", role: "status", className: "small " + (readErr ? "err" : "dim") }, readMsg || "Ligue Acompanhar o jogo e abra o mapa no jogo: eu marco aqui a arena do chefe e a região da Maré. Também dá para colar um print do mapa com Ctrl+V."),
-    h("div", { className: "evgrid" }, h("div", { className: "stack" }, rows.map((r) => r.el)),
+    seasonNote(), h("div", { className: "evgrid" }, h("div", { className: "stack" }, rows.map((r) => r.el)),
       eventMap(rows)),
     h("div", { className: "row sec" }, h("h3", { className: "grow" }, "Próximos eventos"), h("select", { "aria-label": "Até quando", onchange: (e) => { evHours = +e.target.value; drawEvents(); } }, [[6, "Próximas 6 horas"], [12, "Próximas 12 horas, sem a Legião"], [24, "Próximas 24 horas, sem a Legião"]].map(([v, t]) => h("option", { value: v, selected: v === evHours }, t)))),
-    h("table", { className: "evlist" }, h("tbody", {}, soon.map((x) => { const d = EVENTS.detail(x.k, x.start, evSeen); return h("tr", { className: "ev-" + TONE[x.k] }, h("td", {}, dayClock(x.start)), h("td", {}, evTitle(x.k, d)), h("td", { className: "small dim" }, x.k === "boss" ? (d.sure ? regionName(d.regions[0]) : d.second ? "e um segundo chefe na expansão" : "") : x.k === "legion" ? either(d.sites.map((q) => q[0])) : either(d.regions.map(regionName)))); }))),
-    h("p", { className: "small dim", style: "margin-top:16px" }, "Os horários seguem as regras da temporada 16 e são calculados aqui, sem internet, pelo relógio do Windows. Regiões e chefes vêm da ordem que os jogadores observaram; a Blizzard não publica essa ordem e pode mudar em uma atualização. Os lugares estão com o nome em inglês."));
+    h("table", { className: "evlist" }, h("tbody", {}, soon.map((x) => { const d = EVENTS.detail(x.k, x.start, evSeen); return h("tr", { className: "ev-" + TONE[x.k] }, h("td", {}, evBell(x)), h("td", {}, dayClock(x.start)), h("td", {}, evTitle(x.k, d)), h("td", { className: "small dim" }, x.k === "boss" ? (d.sure ? regionName(d.regions[0]) : d.second ? "e um segundo chefe na expansão" : "") : x.k === "legion" ? either(d.sites.map((q) => q[0])) : either(d.regions.map(regionName)))); }))),
+    h("p", { className: "small dim", style: "margin-top:16px" }, `Os horários seguem as regras da temporada ${TEMPORADA.n} e são calculados aqui, sem internet, pelo relógio do Windows. Regiões e chefes vêm da ordem que os jogadores observaram; a Blizzard não publica essa ordem e pode mudar em uma atualização. Os lugares estão com o nome em inglês.`));
   m.scrollTop = top; if (first) evFit(EV_HOME);
   clearInterval(evClock);
   evClock = setInterval(() => { if (!eventsOn) return clearInterval(evClock); if (rows.map((r) => r.upd()).includes(false) && !m.contains(document.activeElement?.closest?.("select"))) drawEvents(); }, 1000);

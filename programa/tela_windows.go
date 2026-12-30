@@ -4,6 +4,7 @@ import (
 	"image"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -28,6 +29,7 @@ var (
 	bitBlt      = gdi32.NewProc("BitBlt")
 	gdiFlush    = gdi32.NewProc("GdiFlush")
 	lastInput   = user32.NewProc("GetLastInputInfo")
+	enumWins    = user32.NewProc("EnumWindows")
 	tickCount   = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetTickCount")
 	perMonitor2 = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 )
@@ -52,6 +54,33 @@ func realPixels() func() {
 
 func isGame(title string) bool {
 	return strings.EqualFold(strings.TrimSpace(strings.NewReplacer("®", "", "™", "").Replace(title)), "Diablo IV")
+}
+
+var seekGame struct {
+	sync.Mutex
+	each  uintptr
+	found bool
+}
+
+// gameOpen diz se há uma janela do jogo aberta, na frente ou não.
+func gameOpen() bool {
+	g := &seekGame
+	g.Lock()
+	defer g.Unlock()
+	if g.each == 0 {
+		g.each = windows.NewCallback(func(h, _ uintptr) uintptr {
+			var t [64]uint16
+			getText.Call(h, uintptr(unsafe.Pointer(&t[0])), uintptr(len(t)))
+			if !isGame(windows.UTF16ToString(t[:])) {
+				return 1
+			}
+			g.found = true
+			return 0 // achou: não precisa ver as outras
+		})
+	}
+	g.found = false
+	enumWins.Call(g.each, 0)
+	return g.found
 }
 
 func gameView() (view, string) {

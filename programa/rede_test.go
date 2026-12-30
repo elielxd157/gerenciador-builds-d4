@@ -28,6 +28,7 @@ type fakeSite struct {
 	asked     int
 	cuts      int
 	down      bool
+	more      map[string][]byte // outros arquivos
 }
 
 func startSite(t *testing.T) *fakeSite {
@@ -36,6 +37,10 @@ func startSite(t *testing.T) *fakeSite {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if f.down {
 			http.Error(w, "fora do ar", 503)
+			return
+		}
+		if b := f.more[r.URL.Path]; b != nil {
+			w.Write(b)
 			return
 		}
 		switch r.URL.Path {

@@ -63,8 +63,8 @@ func (n *noticeList) put(x notice, now time.Time) {
 	sort.SliceStable(n.l, func(i, j int) bool { return n.l[i].until.IsZero() && !n.l[j].until.IsZero() })
 	for len(n.l) > 4 {
 		i := 0
-		if n.l[0].until.IsZero() {
-			i = 1
+		for i < 3 && n.l[i].until.IsZero() { // os fixos ficam; sai o mais antigo dos outros
+			i++
 		}
 		n.l = append(n.l[:i], n.l[i+1:]...)
 	}

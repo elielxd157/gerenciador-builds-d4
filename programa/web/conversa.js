@@ -117,8 +117,9 @@ async function ask(text, { over = false, deep = false, tell = () => {} } = {}) {
 // ---------- por cima do jogo ----------
 const iaCard = (title, text, secs) => quietly(call("/api/notice", { method: "POST", body: JSON.stringify({ id: "ia", title, text, tone: "ia", secs, corner: noticePrefs.corner }) }));
 const plain = (t) => t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^\s*[*-]\s+/gm, "• ").trim();
-function speak(t) {
-  if (!iaPrefs.voice || !window.speechSynthesis) return;
+function speak(t) { if (iaPrefs.voice) sayAloud(t); }
+function sayAloud(t) {
+  if (!window.speechSynthesis) return;
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(t).replace(/•/g, "")); u.lang = "pt-BR"; u.rate = 1.1;
   u.voice = speechSynthesis.getVoices().find((v) => /^pt[-_]BR/i.test(v.lang)) || null; speechSynthesis.speak(u);
 }

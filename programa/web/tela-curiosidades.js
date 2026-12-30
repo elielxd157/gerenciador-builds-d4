@@ -44,7 +44,7 @@ function drawObol() {
   const cheap = live.filter((r) => r.cheap), likely = live.filter((r) => r.likely), names = (l) => listOf(l.map((r) => OBOL_SLOT[r.slot][0].toLowerCase()));
   const WHY = { none: "não está entre os que os itens comuns sorteiam. Procure no Códice do Poder, nas masmorras e nas atividades.", class: "não é da sua classe.", unsure: "tem uma marca diferente nos arquivos do jogo, e não dá para saber se ainda sai. Deixei fora da conta." };
   const same = cheap.some((r) => likely.includes(r));
-  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Curiosidades"), h("p", { className: "dim" }, "Em qual peça gastar óbolos para achar o aspecto que você quer")), h("button", { onclick: () => showMap("shop") }, "Onde fica o Provedor")),
+  m.replaceChildren(h("div", { className: "head" }, h("div", { className: "grow" }, h("h2", { className: "gt" }, "Curiosidades"), h("p", { className: "dim" }, "Em qual peça gastar óbolos para achar o aspecto que você quer")), h("button", { onclick: () => showMap("shop") }, "Onde fica o Provedor")), seasonNote(),
     h("div", { className: "ogrid" }, h("section", { className: "stack" },
       h("div", { className: "row" }, field("Classe", h("select", { onchange: (e) => { obol.cls = +e.target.value; obolQ = ""; saveObol(); drawObol(); } }, CLASSES.map((n, i) => h("option", { value: i, selected: i === cls }, n)))),
         field("Poder dos itens que caem", h("input", { type: "number", min: 0, max: 1000, step: 10, value: obol.power || "", placeholder: "todos", style: "width:110px", onchange: (e) => { obol.power = Math.max(0, +e.target.value || 0); saveObol(); drawObol(); } }))),

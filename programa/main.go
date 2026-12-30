@@ -19,6 +19,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -71,9 +72,13 @@ type server struct {
 	http   *http.Client
 	show   func() // traz a janela para a frente
 	motor  *motor // a IA do próprio programa
+	flip   func() // abre o programa por cima do jogo, ou volta para o jogo
+	over   atomic.Bool
+	keys   heard // o que foi apertado com o jogo na frente
 	up     updates
-	net    online // versões novas pela internet
-	newer  string // versão mais nova já aberta neste computador, quando esta é antiga
+	net    online   // versões novas pela internet
+	game   gameData // dados da temporada
+	newer  string   // versão mais nova já aberta neste computador, quando esta é antiga
 
 	pics   chan struct{} // limite de imagens baixadas ao mesmo tempo
 	missed sync.Map      // imagens que falharam há pouco
@@ -88,7 +93,7 @@ func checkURL(raw string) (*url.URL, error) {
 }
 
 func newServer(root string) (*server, error) {
-	s := &server{motor: newMotor(root), pics: make(chan struct{}, 4), dir: filepath.Join(root, "builds"), chars: filepath.Join(root, "personagens"), marks: filepath.Join(root, "mapa"), cache: filepath.Join(root, "cache"), copies: filepath.Join(root, "copias")}
+	s := &server{keys: make(heard, 8), motor: newMotor(root), pics: make(chan struct{}, 4), dir: filepath.Join(root, "builds"), chars: filepath.Join(root, "personagens"), marks: filepath.Join(root, "mapa"), cache: filepath.Join(root, "cache"), copies: filepath.Join(root, "copias")}
 	for _, d := range []string{s.dir, s.chars, s.marks, s.cache} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, err
@@ -101,6 +106,7 @@ func newServer(root string) (*server, error) {
 		_, err := checkURL(r.URL.String())
 		return err
 	}}
+	s.game.start(root)
 	return s, nil
 }
 
@@ -256,6 +262,12 @@ func (s *server) handler(addr string) http.Handler {
 	files := http.FileServer(http.FS(sub))
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store") // versão nova do programa, tela nova
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if b := s.game.file(name); b != nil {
+			w.Header().Set("Content-Type", dataFiles[name]+"; charset=utf-8")
+			w.Write(b)
+			return
+		}
 		files.ServeHTTP(w, r)
 	})
 	m.HandleFunc("GET /api/version", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(version)) })
@@ -264,6 +276,7 @@ func (s *server) handler(addr string) http.Handler {
 	m.HandleFunc("GET /api/update/rede", s.upgrade)
 	m.HandleFunc("POST /api/update/rede", s.upgrade)
 	m.HandleFunc("POST /api/update/pagina", releasePage)
+	m.HandleFunc("GET /api/dados", s.data)
 	m.HandleFunc("GET /api/report", s.report)
 	m.HandleFunc("POST /api/report", s.report)
 	m.HandleFunc("GET /api/ping", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("d4builds")) })
@@ -283,6 +296,12 @@ func (s *server) handler(addr string) http.Handler {
 	m.HandleFunc("POST /api/open", s.openLink)
 	m.HandleFunc("POST /api/show", s.focus)
 	m.HandleFunc("POST /api/notice", s.notify)
+	m.HandleFunc("GET /api/tecla/{what}", s.key)
+	m.HandleFunc("GET /api/jogo", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		json.NewEncoder(w).Encode(map[string]bool{"open": gameOpen()})
+	})
+	m.HandleFunc("POST /api/tecla/{what}", s.key)
 	m.HandleFunc("POST /api/backup", s.backup)
 	m.HandleFunc("GET /api/backups", s.backups)
 	m.HandleFunc("GET /api/backups/{name}", s.backupFile)

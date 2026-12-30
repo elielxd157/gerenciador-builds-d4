@@ -52,9 +52,9 @@ addEventListener("visibilitychange", () => document.hidden && flush());
 
 function add(b) { builds.push(b); open(b); save(b); startBuild(b); }
 let guidesOn = false, charOn = false, preview = null;
-// Telas de consulta: "now", "map", "uniq" ou "obol"
+// Telas de consulta: "now", "map", "uniq", "obol" ou "cmp"
 let tool = "";
-const TOOLS = { now: ["#bNow", () => drawNow()], map: ["#bMap", () => drawMap()], uniq: ["#bUniq", () => drawUniques()], obol: ["#bObol", () => drawObol()] };
+const TOOLS = { now: ["#bNow", () => drawNow()], map: ["#bMap", () => drawMap()], uniq: ["#bUniq", () => drawUniques()], obol: ["#bObol", () => drawObol()], cmp: ["#bCmp", () => drawCompare()] };
 function goTool(k) { guidesOn = charOn = eventsOn = false; preview = null; tool = k; draw(); $("#main").scrollTop = 0; }
 function open(b) { cur = b; guidesOn = charOn = eventsOn = false; tool = ""; if (b !== preview) preview = null; if (b && b !== preview && closedSites.has(b.source)) toggleSite(b.source); tab = "gear"; step = {}; if (b && !preview) localStorage.last = b.id; fillLists(); draw(); }
 const variant = () => cur.variants[cur.active] || cur.variants[0];
@@ -68,6 +68,7 @@ function toggleSite(src) {
   localStorage.closedSites = JSON.stringify([...closedSites]);
 }
 function drawList() {
+  drawOver();
   queueMicrotask(drawWatch); // depois de a tela nova estar pronta
   $("#bChar").setAttribute("aria-current", charOn); $("#bGuides").setAttribute("aria-current", guidesOn); $("#bEvents").setAttribute("aria-current", eventsOn); for (const [k, [b]] of Object.entries(TOOLS)) $(b).setAttribute("aria-current", tool === k);
   const q = fold($("#q").value);
@@ -109,7 +110,7 @@ function draw() {
   const tabs = [["gear", "Equipamento"], ["skills", "Habilidades"], ["mech", mechOf(b.cls)?.p || "Classe"], ["paragon", "Excelência"], ["merc", "Mercenários"], ["filters", "Filtros de loot"], ["notes", "Notas"]];
   const pv = b === preview;
   m.replaceChildren(
-    pv ? h("div", { className: "preview" }, h("button", { onclick: showGuides }, "Voltar aos guias"), h("span", { className: "grow" }, "Prévia. Esta build ainda não está salva."),
+    pv ? h("div", { className: "preview" }, h("button", { onclick: showGuides }, "Voltar aos guias"), h("span", { className: "grow" }, "Prévia. Esta build ainda não está salva."), builds.length > 0 && h("button", { onclick: () => showCompare(b) }, "Comparar"),
       h("button", { className: "primary", onclick: () => { preview = null; add(b); toast("Build salva"); } }, "Salvar nas minhas builds")) : "",
     h("div", { className: "head" },
       h("div", { className: "grow" },
@@ -120,7 +121,7 @@ function draw() {
       h("div", { className: "row" },
         h("label", { className: "row pickv" }, h("span", { className: "small dim" }, "Variante"), h("select", { onchange: (e) => { b.active = +e.target.value; step = {}; save(); draw(); } }, b.variants.map((x, i) => h("option", { value: i, selected: x === v }, x.name)))),
         !pv && renewButtons(b),
-        moreMenu("Mais opções da build", h("button", { onclick: exportDialog }, "Exportar"),
+        moreMenu("Mais opções da build", (b.variants.length > 1 || builds.length > 1) && h("button", { onclick: () => showCompare(b) }, "Comparar com outra"), h("button", { onclick: exportDialog }, "Exportar"),
           !pv && h("button", { onclick: () => { const c = normalize(structuredClone(b)); c.name += " (cópia)"; add(c); toast("Cópia criada"); } }, "Duplicar"),
           h("button", { onclick: () => promptDialog("Renomear variante", v.name, (n) => { v.name = n; save(); draw(); }) }, "Renomear variante"),
           h("button", { onclick: () => { const c = structuredClone(v); c.id = uid(); c.name += " (cópia)"; b.variants.push(c); b.active = b.variants.length - 1; save(); draw(); } }, "Duplicar variante"),
@@ -213,17 +214,12 @@ function paragonView(b, v) {
       h("div", { className: "end" }, h("button", { className: "quiet small", onclick: () => focusBoard("b" + v.id + i, st, k) }, "Ver no mapa"), h("button", { className: "quiet small", onclick: () => edit(k) }, "Editar"))))));
 }
 
-// ---------- filtros e notas ----------
+// ---------- notas ----------
 async function copy(t, msg) {
   try { await navigator.clipboard.writeText(t); return toast(msg); } catch { /* tenta do jeito antigo */ }
   const x = h("textarea", { value: t, style: "position:fixed;opacity:0" });
   document.body.append(x); x.select();
   toast(document.execCommand("copy") ? msg : "Não consegui copiar."); x.remove();
-}
-function filtersView(b) {
-  if (!b.filters.length) return h("p", { className: "dim" }, "Esta build não trouxe filtros de loot. Só alguns guias do Maxroll incluem.");
-  return h("section", { className: "stack" }, h("p", { className: "dim" }, "Copie o código e importe no filtro de loot do Diablo 4."),
-    b.filters.map((f) => h("div", { className: "item" }, h("div", { className: "row" }, h("h3", { className: "grow" }, f.name), h("button", { onclick: () => copy(f.code, "Código copiado") }, "Copiar código")), h("p", { className: "code" }, f.code))));
 }
 function notesView(b) {
   return h("textarea", { rows: 18, value: b.notes, placeholder: "Rotação, metas, onde farmar…", "aria-label": "Notas", oninput: (e) => { b.notes = e.target.value; save(); } });
@@ -471,12 +467,12 @@ document.addEventListener("click", (e) => {
   call("/api/open?url=" + encodeURIComponent(a.href), { method: "POST" }).catch((x) => toast(x.message));
 });
 for (const b of document.querySelectorAll("#side [data-i]")) b.prepend(icon(b.dataset.i, 20)); $("#bWatch").onclick = toggleWatch;
-$("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
-$("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
+$("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bCmp").onclick = () => showCompare(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
+$("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; $("#bKeys").onclick = keysDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
 (async () => {
   try {
     let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { if (CHAR.recast(c, index())) save(c); }); baseline(chars);
-    evTick(); setInterval(evTick, 5000);
+    evTick(); setInterval(evTick, 5000); keysHear(); quietly(lookData()); setInterval(() => quietly(lookData()), 36e5);
     // Atrás do jogo, nada fica se mexendo: desenhar à toa ocupa a placa de vídeo
     const still = (on) => () => document.documentElement.classList.toggle("still", on);
     window.addEventListener("blur", still(true)); window.addEventListener("focus", still(false)); quietly(iaBoot());

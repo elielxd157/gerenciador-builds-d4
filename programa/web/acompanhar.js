@@ -51,7 +51,7 @@ async function startWatching() {
       const r = await call("/api/screen?state=" + st.state, { signal: st.ctl.signal });
       if (/json/.test(r.headers.get("content-type"))) {
         const { state } = await r.json();
-        if (state !== st.state) { st.state = state; say(STATES[state], state === "preto"); }
+        if (state !== st.state) { st.state = state; say(STATES[state], state === "preto"); if (state === "esperando") keysHint(); }
       } else {
         const blob = await r.blob(), kind = r.headers.get("x-tela");
         st.state ||= "esperando";

@@ -1,11 +1,9 @@
 package main
 
 import (
-	"errors"
 	"runtime"
 	"strings"
 	"sync"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -14,8 +12,6 @@ import (
 // Caixa de pergunta por cima do jogo: uma tecla abre, Enter manda, Esc fecha.
 // A tecla só é usada com o jogo na frente, e nada é enviado ao jogo.
 var (
-	regKey    = user32.NewProc("RegisterHotKey")
-	unregKey  = user32.NewProc("UnregisterHotKey")
 	translate = user32.NewProc("TranslateMessage")
 	sendMsg   = user32.NewProc("SendMessageW")
 	setFocus  = user32.NewProc("SetFocus")
@@ -29,78 +25,27 @@ const (
 	askMax   = 300
 )
 
-var askKeys = map[string]uintptr{"F6": 0x75, "F7": 0x76, "F8": 0x77, "F9": 0x78, "F10": 0x79}
-
 var askBox struct {
-	once  sync.Once
 	mu    sync.Mutex
-	key   uintptr // a escolhida; 0: nenhuma
-	bad   bool    // outro programa já usa essa tecla
-	err   error
 	asked chan<- string
 	// Daqui para baixo, só a linha da janela mexe
 	hwnd, edit, game uintptr
-	held             uintptr // a que está registrada agora
 	open             bool
 	font, brush      uintptr
 	k                float64
 }
 
 func setAskKey(name string, asked chan<- string) error {
-	key := askKeys[name]
-	if key == 0 && name != "" {
-		return errors.New("Essa tecla não está na lista.")
-	}
 	askBox.mu.Lock()
-	askBox.key, askBox.asked, askBox.bad = key, asked, false
+	askBox.asked = asked
 	askBox.mu.Unlock()
-	if key == 0 && askBox.hwnd == 0 {
-		return nil
-	}
-	askBox.once.Do(func() {
-		ready := make(chan error, 1)
-		go askWindow(ready)
-		select {
-		case askBox.err = <-ready:
-		case <-time.After(3 * time.Second):
-			askBox.err = errors.New("O Windows não respondeu.")
+	return setKey(keyAsk, name, func() {
+		if askBox.open {
+			closeAsk(true)
+		} else {
+			openAsk()
 		}
 	})
-	return askBox.err
-}
-
-// holdKey pega a tecla quando o jogo vem para a frente e solta quando ele sai.
-func holdKey() {
-	_, front := gameRect()
-	askBox.mu.Lock()
-	want := askBox.key
-	if askBox.bad {
-		want = 0
-	}
-	askBox.mu.Unlock()
-	if !front {
-		want = 0
-	}
-	if want == askBox.held {
-		return
-	}
-	if askBox.held != 0 {
-		unregKey.Call(askBox.hwnd, 1)
-		askBox.held = 0
-	}
-	if want == 0 {
-		return
-	}
-	if ok, _, _ := regKey.Call(askBox.hwnd, 1, 0x4000, want); ok == 0 { // sem repetir enquanto segura
-		askBox.mu.Lock()
-		askBox.bad = true
-		askBox.mu.Unlock()
-		n := notice{ID: "ia", Title: "A tecla da IA está ocupada", Text: "Outro programa já usa essa tecla. Escolha outra em Conversar, Opções da IA.", Tone: "warn", Secs: 10, Corner: "tl"}
-		notices.put(n, time.Now())
-		go showNotices(n)
-		return
-	}
-	askBox.held = want
 }
 
 func openAsk() {
@@ -163,14 +108,11 @@ func sendAsk() {
 func askProc(hwnd, msg, w, l uintptr) uintptr {
 	switch uint32(msg) {
 	case 0x312: // WM_HOTKEY
-		if askBox.open {
-			closeAsk(true)
-		} else {
-			openAsk()
-		}
+		hitKey(w)
 		return 0
 	case 0x113: // relógio
-		holdKey()
+		holdKeys()
+		panel.watch()
 		return 0
 	case 0x06: // WM_ACTIVATE: clicou fora
 		if w&0xFFFF == 0 {
