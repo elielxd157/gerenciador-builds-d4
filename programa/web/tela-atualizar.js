@@ -20,6 +20,16 @@ function renewDialog(b, r) {
     h("div", { className: "renew-l" }, r.news.map((n) => h("section", {}, h("h3", {}, n.name || "Na build toda"), h("ul", {}, n.l.map((t) => h("li", {}, t)))))),
     h("div", { className: "end" }, cancel(), h("button", { className: "primary", onclick: () => { close(); const at = builds.find((x) => x.id === b.id); if (!at) return; renewed = at; putBuild(at, r.b); toast("Build atualizada"); } }, "Atualizar a build"))));
 }
+// Builds trazidas antes de o programa saber ler a linha horádrica do site: busca só isso, uma vez, sem mexer no resto.
+// Sem internet, tenta na próxima abertura
+async function horaLater() {
+  for (const { id } of builds.filter((b) => canRenew(b) && (b.hora || 0) < D4.HORA)) {
+    const was = builds.find((x) => x.id === id); let fresh; if (!was) continue;
+    try { fresh = await D4.importMaxroll(was.url, pageText, cat, () => {}); } catch { return; }
+    const b = builds.find((x) => x.id === id); if (!b) continue;
+    const n = fresh.cls === b.cls ? RENEW.season(b, fresh) : 0; b.hora = D4.HORA; persist(b); if (n && cur === b && !charOn) draw();
+  }
+}
 // Botões do alto da build
 function renewButtons(b) {
   const undo = renewed?.id === b.id && renewed !== b && h("button", { onclick: () => { const was = renewed; renewed = null; putBuild(b, was); toast("A build voltou ao que era"); } }, "Desfazer atualização");

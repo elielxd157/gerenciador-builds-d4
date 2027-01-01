@@ -2,6 +2,7 @@
 // Não toca na tela: funciona no navegador e no Node (testes).
 (function (root) {
   "use strict";
+  const CONJ = typeof module !== "undefined" && module.exports ? require("./conjuntos.js") : root.CONJ;
   const CLASSES = ["Mago", "Druida", "Bárbaro", "Renegado", "Necromante", "Natispírito", "Paladino", "Bruxo"];
   const CLASSES_EN = ["sorcerer", "druid", "barbarian", "rogue", "necromancer", "spiritborn", "paladin", "warlock"];
   const SLOTS = {
@@ -18,14 +19,23 @@
   // Uma peça comporta 4 afixos. O guia que lista mais põe em ordem de importância, então ficam os 4 primeiros, com a vez
   // para os que ele pede maiores. Os outros vão para spare: não aparecem como pedido, mas o programa sabe que servem
   const MAX_AFFIXES = 4;
-  function main4(g) {
-    const e = g.affixes.filter((a) => (a.k || "e") === "e"); if (e.length <= MAX_AFFIXES) return false;
+  // A linha horádrica que entrou entre os afixos (ou foi parar nos que sobram) volta para o lugar dela. No selo ela é afixo mesmo
+  function horaOut(g, slot) {
+    if (!slot || /^(seal|charm)/.test(slot)) return false;
+    const is = (a) => !!CONJ.line(a.t), l = [...g.affixes, ...(g.spare || [])].filter(is); if (!l.length) return false;
+    g.affixes = g.affixes.filter((a) => !is(a)); if (g.spare) { g.spare = g.spare.filter((a) => !is(a)); if (!g.spare.length) delete g.spare; }
+    for (const a of l) if (!(g.plus || []).some((t) => CONJ.sameLine(t, a.t))) (g.plus ||= []).push(CONJ.tidy(a.t));
+    return true;
+  }
+  function main4(g, slot) {
+    const moved = horaOut(g, slot);
+    const e = g.affixes.filter((a) => (a.k || "e") === "e"); if (e.length <= MAX_AFFIXES) return moved;
     const keep = new Set([...e.filter((a) => a.ga), ...e.filter((a) => !a.ga)].slice(0, MAX_AFFIXES));
     g.spare = [...(g.spare || []), ...e.filter((a) => !keep.has(a)).map(({ t, en }) => ({ t, en: en || "" }))]; g.affixes = g.affixes.filter((a) => (a.k || "e") !== "e" || keep.has(a));
     return true;
   }
   // As builds salvas antes desta regra
-  const trim4 = (b) => b.variants.map((v) => Object.values(v.gear || {}).map(main4).some(Boolean)).some(Boolean);
+  const trim4 = (b) => b.variants.map((v) => Object.entries(v.gear || {}).map(([s, g]) => main4(g, s)).some(Boolean)).some(Boolean);
 
   // Tira marcações do jogo: "[ms]Anel", "{c_important}X{/c}", "[expr|fmt|]"
   function plain(s) {
@@ -83,22 +93,26 @@
       return { t: pt, en, k: kind, ga: !!a.greater, ok: false };
     }
 
-    // Item horádrico: a linha de um conjunto do Talismã em uma peça comum. id 829 é a contagem de peças do conjunto
+    // Item horádrico: a linha de um conjunto do Talismã em uma peça comum. O número do atributo que conta as peças muda quando o jogo
+    // é atualizado (828, 829...), então ele é achado pelo nome
+    const counts = new Set(Object.keys(D.attributes || {}).filter((k) => D.attributes[k]?.name === "Set_Item_Count").map(Number)); if (!counts.size) counts.add(829);
     const setById = new Map(Object.entries(D.itemSets || {}).flatMap(([k, s]) => [[s.id, k], [k, k]])), plusOne = (k) => "+1 na contagem do conjunto " + tr("itemSets", k).pt;
     function setLine(a) {
-      const key = affixKey.get(a?.nid), one = (D.affixes[key]?.attributes || []).find((x) => x.id === 829 && setById.has(x.param)); if (!key) return "";
+      const key = affixKey.get(a?.nid), one = (D.affixes[key]?.attributes || []).find((x) => counts.has(x.id) && setById.has(x.param)); if (!key) return "";
       if (one) return plusOne(setById.get(one.param));
-      const d = T.affixes[key]?.desc || "", name = /\{c_set\}([^{}]+)\{\/c\}\s*:/.exec(d); if (!/^Talisman_SealAffix_/.test(key) && !name) return "";
-      return fill(plain(d).replace(/\s+/g, " "), a.values, /\*\s*100/.test(d)).replace(/:\s*\+\s*x/, ": x").replace(/\s*\.$/, "");
+      const d = T.affixes[key]?.desc || "", name = /\{c_set\}([^{}]+)\{\/c\}\s*:/.exec(d); if (CONJ.isCount(plain(d)) && CONJ.line(plain(d))) return CONJ.tidy(plain(d));
+      const need = D.affixes[key].condition, of = counts.has(need?.id) && setById.get(need.param); if (!/^Talisman_SealAffix_/.test(key) && !name && !of) return "";
+      return (of && !name ? tr("itemSets", of).pt + ": " : "") + fill(plain(d).replace(/\s+/g, " "), a.values, /\*\s*100/.test(d)).replace(/:\s*\+\s*x/, ": x").replace(/\s*\.$/, "");
     }
     // Onde o site guarda o efeito horádrico pode mudar: procura em tudo o que a peça tem e o programa não conhece
     const KNOWN = new Set(["id", "power", "name", "implicits", "explicits", "tempered", "aspects", "legendaryPower", "sockets", "upgrade", "mythic", "values", "greater"]), odd = new Set();
+    const nidOf = (v) => (affixKey.has(v) ? v : typeof v === "string" && Object.hasOwn(D.affixes, v) ? D.affixes[v].id : undefined);
     function horadric(it, type) {
       const out = new Set(), plug = /^(Charm|HoradricSeal)$/.test(type);
       const walk = (v, deep) => {
         if (v === null || v === undefined || deep > 4) return;
-        if (typeof v !== "object") { if (setById.has(v)) out.add(plusOne(setById.get(v))); return; }
-        const l = !Array.isArray(v) && setLine(v); if (l) { out.add(l); return; }
+        if (typeof v !== "object") { const l = setById.has(v) ? plusOne(setById.get(v)) : setLine({ nid: nidOf(v) }); if (l) out.add(l); return; }
+        const own = Array.isArray(v) ? null : [v.nid, v.affix, v.id].map(nidOf).find((n) => affixKey.has(n)), l = own && setLine({ nid: own, values: v.values || (v.value === undefined ? undefined : [v.value]) }); if (l) { out.add(l); return; }
         Object.values(v).forEach((x) => walk(x, deep + 1));
       };
       for (const k of ["implicits", "explicits", "tempered", "aspects", "legendaryPower"]) for (const a of [].concat(it[k] || [])) { const l = (!plug || /Count/.test(k)) && setLine(a); if (l) out.add(l); }
@@ -266,10 +280,12 @@
     const paths = b.profiles.map(path).filter(Boolean);
     return normalize({
       paths, name: profile.name || "Build do Maxroll", cls, source: "Maxroll", url, season: String(profile.season || ""),
-      active, layouts, variants, filters: (b.lootFilters || []).filter((f) => f.code).map((f) => ({ name: f.name || "Filtro", code: f.code })), odd: [...odd],
+      active, layouts, variants, filters: (b.lootFilters || []).filter((f) => f.code).map((f) => ({ name: f.name || "Filtro", code: f.code })), odd: [...odd], hora: HORA,
     });
   }
 
+  // Sobe quando o programa aprende a ler mais da parte horádrica do site: as builds lidas antes disso buscam só essa parte, uma vez
+  const HORA = 2;
   // `get` baixa um endereço e devolve o texto
   async function importMaxroll(url, get, cat, say) {
     let link = url;
@@ -465,7 +481,7 @@
         };
         const lists = { plus: arr(g.plus).map((x) => str(x, 300)).filter(Boolean).slice(0, 4), more: arr(g.more).map((x) => str(x, 100)).filter(Boolean).slice(0, 4), spare: arr(g.spare).map((a) => ({ t: str(a.t, 600), en: str(a.en, 600) })).filter((a) => a.t).slice(0, 20) };
         for (const k in lists) if (lists[k].length) gear[s][k] = lists[k];
-        main4(gear[s]);
+        main4(gear[s], s);
       }
       return {
         id: uid(), name: str(v.name, 100) || "Variante", gear,
@@ -485,7 +501,7 @@
       id: uid(), v: 1, name: str(b.name, 150) || "Sem nome", cls: int(b.cls, 0, 7), source: str(b.source, 40), url: /^https:\/\//.test(b.url || "") ? str(b.url, 500) : "",
       paths: arr(b.paths).slice(0, 30).map((p) => ({ name: str(p.name, 100), sorted: p.sorted === true, steps: arr(p.steps).map((s) => ({ name: str(s.name, 100), pts: arr(s.pts).map((x) => ({
         n: str(x.n, 100), en: str(x.en, 100), m: str(x.m, 100), me: str(x.me, 100), r: int(x.r, 0, 99), c: int(x.c, -99, 99), q: int(x.q, 0, 99) })).filter((x) => x.n && x.c) })).filter((s) => s.pts.length) })).filter((p) => p.steps.length),
-      season: str(b.season, 10), ...(int(b.got, 0, 9e15) && { got: int(b.got, 0, 9e15) }), ...(arr(b.odd).length && { odd: arr(b.odd).map((x) => str(x, 40)).filter(Boolean).slice(0, 12) }), notes: str(b.notes, 50000), active: int(b.active, 0, variants.length - 1), layouts, variants,
+      season: str(b.season, 10), ...(int(b.hora, 0, 99) && { hora: int(b.hora, 0, 99) }), ...(int(b.got, 0, 9e15) && { got: int(b.got, 0, 9e15) }), ...(arr(b.odd).length && { odd: arr(b.odd).map((x) => str(x, 40)).filter(Boolean).slice(0, 12) }), notes: str(b.notes, 50000), active: int(b.active, 0, variants.length - 1), layouts, variants,
       filters: arr(b.filters).map((f) => ({ name: str(f.name, 100), code: str(f.code, 20000) })), updated: Date.now(),
     };
   }
@@ -515,6 +531,6 @@
     return L.join("\n");
   }
 
-  const api = { CLASSES, SLOTS, RARITIES, uid, plain, importMaxroll, convertMaxroll, parseGuides, GUIDES_URL, parseTiers, levelingLinks, levelingByClass, TIERS_URL, TIERS_INDEX, LEVELING_URL, importMobalytics, normalize, main4, trim4, toText };
+  const api = { HORA, CLASSES, SLOTS, RARITIES, uid, plain, importMaxroll, convertMaxroll, parseGuides, GUIDES_URL, parseTiers, levelingLinks, levelingByClass, TIERS_URL, TIERS_INDEX, LEVELING_URL, importMobalytics, normalize, main4, trim4, toText };
   if (typeof module !== "undefined") module.exports = api; else root.D4 = api;
 })(typeof window !== "undefined" ? window : globalThis);

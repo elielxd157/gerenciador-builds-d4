@@ -1,2 +1,3 @@
-Na build, o número da têmpera maior agora aparece em laranja.
-Nas suas peças, os números têm as cores do jogo: laranja no que ganhou o bônus final da qualidade e lilás no que a qualidade aumentou.
+A linha horádrica agora aparece nos itens da build, com a estrela dourada e em verde, como no jogo. Ela estava escondida por um erro na leitura do guia.
+Em Equipado, ela também aparece no que falta para a build.
+Quando o guia não marca a linha do anel ou do colar, o programa mostra o conjunto que a build usa e avisa que é sugestão.

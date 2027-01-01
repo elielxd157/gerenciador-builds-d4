@@ -77,3 +77,35 @@ test("importa a linha horádrica do planejador, em qualquer campo", () => {
   assert.deepEqual(run({ novo: { a: 1 } }), [undefined, 1, ["novo"], undefined]); assert.deepEqual(run({}), [undefined, 1, undefined, undefined]);
   assert.deepEqual(run({ aspects: [{ nid: 4, values: [1] }, { nid: 5, values: [1] }] })[3], ["do Segundo"]);
 });
+// O número do atributo que conta as peças muda a cada atualização do jogo: era 828, virou 829. Vale o nome dele
+test("a linha horádrica é achada mesmo quando o jogo troca o número do atributo", () => {
+  const COUNT = "+1 na contagem do conjunto {c_set}" + TAL + "{/c}. É possível equipar {c_number}1{/c} amuleto Único adicional.";
+  const run = (id, attributes, desc, x = {}) => {
+    const data = { attributes, items: { R: { type: "Ring" } }, affixes: { Life: { id: 1, attributes: [] }, One: { id: 2, attributes: [{ id, param: 77, value: 1 }] }, Fx: { id: 3, attributes: [], condition: { id, param: 77, value: 2 } } }, itemSets: { Tal: { id: 77, bonuses: [] } }, skills: {}, paragonGlyphs: {}, paragonBoards: {}, skillTrees: {}, skillTreeRewards: {} };
+    const T = { items: { R: { name: "Anel" } }, itemTypes: { Ring: { name: "Anel" } }, affixes: { Life: { desc: "+{c_number}[Affix_Value_1||]{/c} de Vida" }, One: { desc }, Fx: { desc: "+{c_number}[Affix_Value_1||]{/c} para {c_important}Nevasca{/c}." } }, itemSets: { Tal: { name: TAL } }, skills: {}, paragonBoards: {}, paragonGlyphs: {} };
+    const five = Array.from({ length: 5 }, (_, i) => ({ nid: 1, values: [10 + i] }));
+    const g = Object.values(D4.convertMaxroll({ name: "B", class: "Sorcerer", data: JSON.stringify({ profiles: [{ name: "V", items: { 14: "i" } }], items: { i: { id: "R", power: 900, explicits: [...five, { nid: 2, values: [1] }], ...x } }, activeProfile: 0 }) }, { data, pt: T, en: T }, cat, "u", "").variants[0].gear)[0]; return [g.plus, g.affixes.length, g.spare.length];
+  };
+  const names = (k) => ({ 20: { name: "Dexterity" }, [k]: { name: "Set_Item_Count" } });
+  for (const id of [828, 829, 846]) assert.deepEqual(run(id, names(id), "+1"), [[ONE], 4, 1]);
+  // Sem a tabela de nomes, o texto da linha ainda diz o que ela é
+  assert.deepEqual(run(846, undefined, COUNT), [[ONE], 4, 1]);
+  const one = [{ nid: 1, values: [10] }], six = Array.from({ length: 5 }, () => one[0]);
+  assert.deepEqual(run(846, names(846), COUNT, { explicits: six, horadric: 2 })[0], [ONE]); assert.deepEqual(run(846, names(846), COUNT, { explicits: six, novo: { affix: "One", value: 1 } })[0], [ONE]);
+  assert.deepEqual(run(846, names(846), COUNT, { explicits: [...six, { nid: 3, values: [2] }] })[0], [TAL + ": +2 para Nevasca"]);
+});
+test("build salva com a linha horádrica entre os afixos é acertada ao abrir", () => {
+  const g = (x) => ({ ...piece("Aspecto: x", ["+1 de a", "+1 de b"]), ...x }), b = { variants: [{ gear: { ring1: g({ spare: [{ t: ONE + ". É possível equipar 1 amuleto Único adicional.", en: "" }] }), gloves: g({ affixes: [e("+1 de a"), e(TAL + ": +2 para Nevasca")], spare: [{ t: "+1 de c", en: "" }] }), seal: g({ affixes: [e(TAL + ": +2 para Nevasca")] }), boots: g() } }] };
+  assert.equal(D4.trim4(b), true); const r = b.variants[0].gear; assert.deepEqual([r.ring1.plus, r.ring1.spare, r.ring1.affixes.length], [[ONE], undefined, 2]);
+  assert.deepEqual([r.gloves.plus, r.gloves.spare.length, r.gloves.affixes.length], [[TAL + ": +2 para Nevasca"], 1, 1]); assert.equal(r.seal.plus, undefined); assert.equal(r.seal.affixes.length, 1); assert.equal(r.boots.plus, undefined); assert.equal(D4.trim4(b), false);
+});
+test("sem a linha no guia, só anel e colar lendários ganham sugestão, com os conjuntos da build", () => {
+  const ring = { ...piece("Aspecto: x", []), rarity: "legendary" }, gear = { ring1: ring, charm1: piece("a", [], { desc: "Conjunto: " + TAL }), charm2: piece("b", [], { desc: "Conjunto: Caldeirão de Habacalva" }), charm3: piece("c", [], { desc: "Conjunto: Caldeirão de Habacalva" }) };
+  assert.deepEqual(J.jewelHint(ring, "ring1", gear).map((s) => s.p), ["Caldeirão de Habacalva", TAL]); assert.deepEqual(J.jewelHint(ring, "gloves", gear), []); assert.deepEqual(J.jewelHint({ ...ring, rarity: "unique" }, "ring1", gear), []);
+  assert.deepEqual(J.jewelHint({ ...ring, plus: [ONE] }, "ring1", gear), []); assert.deepEqual(J.jewelHint(ring, "ring1", { ring1: ring }), []);
+  assert.ok(J.sameLine(TAL + ": +9% de dano de Gelo", TAL + ": +7% de dano de Gelo")); assert.ok(!J.sameLine(TAL + ": +9% de dano de Gelo", TAL + ": +9% de vida")); assert.ok(!J.sameLine(ONE, TAL + ": +9% de vida")); assert.ok(J.sameLine(ONE, ONE + ".")); assert.equal(J.line("Correntes de Horazon: +9% de dano").s.p, "Correntes do Horizonte");
+});
+test("a busca da parte horádrica só mexe nela", () => {
+  const g = (n, x) => ({ ...piece(n, ["+1 de a"]), ...x }), a = build({ ring1: g("Aspecto: x"), ring2: g("Aspecto: y"), boots: g("Aspecto: z") }), b = build({ ring1: g("Aspecto: x", { plus: [ONE], affixes: [] }), ring2: g("Aspecto: outro", { plus: [ONE] }), boots: g("Aspecto: z") });
+  assert.equal(U.season(a, b), 1); const r = a.variants[0].gear; assert.deepEqual([r.ring1.plus, r.ring1.affixes.length, r.ring2.plus, r.ring2.name, r.boots.plus], [[ONE], 1, undefined, "Aspecto: y", undefined]); assert.equal(U.season(a, b), 0);
+});

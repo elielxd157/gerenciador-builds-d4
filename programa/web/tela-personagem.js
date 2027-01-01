@@ -237,17 +237,22 @@ function ownLines(it, c, w) {
     return h("li", { className: r ? "good" : "" }, gmark(markKind(a)), h("span", {}, affixText(a, it), rollTag(a, it), tempTag(a), note && h("small", {}, (r ? "✓ " : "") + note)));
   }), plusLines(it), power);
 }
+// A linha horádrica que o guia pede e a peça não tem
+const lackHora = (it, w) => (w.plus || []).filter((t) => !(it?.plus || []).some((x) => CONJ.sameLine(x, t)));
 // O que a build pede nesta peça e ainda falta
-function lackLines(it, c, w, slot) {
+function lackLines(it, c, w, slot, want) {
   const p = CHAR.parts(w), miss = (k) => c.rows.filter((r) => !r.mine && (r.want.k || "e") === k).map((r) => r.want), e = c.short ? miss("e") : [], t = miss("t"), b = miss("i");
   const group = (icon, name, more, list) => list.length > 0 && [h("li", { className: "sect" }, h("b", {}, icon + " " + name), more && h("span", { className: "small dim" }, " ", more)), list.map((a) => h("li", { className: "miss" }, h("i", {}, "–"), h("span", {}, a.ga && gmark(markKind(a), 16), affixText(a))))];
   const power = c.special && !c.name;
+  // A linha horádrica que o guia pede; sem ela no guia, a que serve aos conjuntos da build, se a peça ainda não tem uma
+  const mine = it?.plus || [], hora = lackHora(it, w), hint = CONJ.jewelHint(w, slot, want), guess = hint.some((s) => mine.some((x) => { const l = CONJ.line(x); return l?.n && l.s === s; })) ? [] : hint;
+  const season = hora.length + guess.length > 0 && h("ul", {}, h("li", { className: "sect" }, h("b", {}, "✧ Horádrico"), h("span", { className: "small dim" }, " não ocupa lugar de afixo")), hora.map(horaLine), horaGuess(guess));
   // O atributo que já vem com o tipo da peça não conta como falta: só informa
   const born = b.length > 0 && h("p", { className: "small dim" }, "Na build, esta peça também vem com: " + b.map((a) => a.t).join("; ") + ".");
-  if (it && !power && !e.length && !t.length) return h("section", { className: "lack" }, h("p", { className: "all-done" }, "✓ Já tem tudo o que a build pede nesta peça."), born);
-  return h("section", { className: "lack" }, h("h4", {}, it ? "Falta para a build" : "A build pede", it && c.all > 0 && h("span", { className: "small dim" }, ` tem ${c.hits} de ${c.all}`)),
+  if (it && !power && !e.length && !t.length && !hora.length) return h("section", { className: "lack" }, h("p", { className: "all-done" }, "✓ Já tem tudo o que a build pede nesta peça."), season, born);
+  return h("section", { className: "lack" }, h("h4", {}, it ? "Falta para a build" : "A build pede", it && c.all > 0 && (power || c.hits < c.all || !hora.length) && h("span", { className: "small dim" }, ` tem ${c.hits} de ${c.all}`)),
     power && h("p", { className: "small" }, CHAR.isUnique(w) && "Item: ", h("span", { className: "r-" + w.rarity }, w.name)), power && h("p", { className: "power" }, powerText(w, slot)),
-    e.length + t.length > 0 && h("ul", {}, group("◆", "Afixos", spareNote(w), e), group("⚒", "Têmpera", "feita no Ferreiro", t)), born);
+    e.length + t.length > 0 && h("ul", {}, group("◆", "Afixos", spareNote(w), e), group("⚒", "Têmpera", "feita no Ferreiro", t)), season, born);
 }
 function destination(it, v, take, bag) {
   const s = CHAR.slotsOf(it.cat), all = s.length ? s : Object.keys(SLOTS);
@@ -281,11 +286,11 @@ function myGear(b, v) {
   const want = v ? v.gear : {}, mine = v ? CHAR.align(me.gear, want) : me.gear;
   const slotCard = (s, tip) => {
     const it = mine[s], w = want[s], c = w && CHAR.compare(it, w), own = !tip && it && Object.keys(me.gear).find((k) => me.gear[k] === it);
-    return h("article", { className: `item cmp q-${it ? it.rarity : "none"}` + (c && it && (!c.special || c.name) && c.hits === c.all ? " own" : "") },
+    return h("article", { className: `item cmp q-${it ? it.rarity : "none"}` + (c && it && (!c.special || c.name) && c.hits === c.all && !lackHora(it, w).length ? " own" : "") },
       h("div", { className: "worn" }, h("span", {}, SLOTS[s]), it && h("b", {}, "Equipado")),
       it ? title(it, SLOTS[s], s) : h("h3", { className: "dim" }, "Nada lido ainda"),
       !it && !w && h("p", { className: "small dim" }, "Pare o mouse nesta peça dentro do jogo para eu ler."),
-      it && [baseLine(it), ownLines(it, c, w)], c && lackLines(it, c, w, s), sockLines(it, w, s, true),
+      it && [baseLine(it), ownLines(it, c, w)], c && lackLines(it, c, w, s, want), sockLines(it, w, s, true),
       own && h("div", { className: "end" }, h("button", { className: "quiet small", onclick: () => { me.bag.push(it); delete me.gear[own]; changed(); } }, "Mover para o inventário"),
         h("button", { className: "quiet small", onclick: () => editItem(SLOTS[own], it, (g) => { me.gear[own] = g; changed(); }, "Descartar", () => { delete me.gear[own]; changed(); }) }, "Corrigir")));
   };

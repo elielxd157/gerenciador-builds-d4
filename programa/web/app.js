@@ -169,14 +169,17 @@ function gearView(b, v) {
 // O guia listava mais afixos do que cabem na peça: os outros ficam só na dica do mouse
 const spareNote = (w) => w.spare?.length > 0 && h("span", { className: "more4", title: "Cabem 4 afixos em uma peça, então mostro os 4 que o guia põe primeiro. Ele também aceita: " + w.spare.map((a) => a.t).join("; ") }, "os 4 principais");
 // O que a build pede de horádrico nesta peça, e os outros aspectos dela
-const seasonLines = (w) => [(w.plus || []).map((t) => h("li", { className: "plus" }, horaText(t))), (w.more || []).map((t) => h("li", { className: "plus asp2" }, "Segundo aspecto: " + t))];
+// Linha dourada e verde, como no jogo. guess: os conjuntos que servem quando o guia não marcou a linha
+const horaLine = (t) => h("li", { className: "plus" }, gmark(["power", "Horádrico"]), h("span", {}, horaText(t)));
+const horaGuess = (sets) => sets.length > 0 && h("li", { className: "plus guess" }, gmark(["power", "Horádrico"]), h("span", {}, "+1 na contagem do conjunto " + sets.map((s) => s.p).join(" ou "), h("small", {}, sets.length > 1 ? "O guia não marcou qual. Estes são os conjuntos da build" : "O guia não marcou a linha. Este é o conjunto da build")));
+const seasonLines = (w) => [(w.plus || []).map(horaLine), (w.more || []).map((t) => h("li", { className: "plus asp2" }, "Segundo aspecto: " + t))];
 // Linhas de uma peça da build, separadas como no jogo: da peça, afixos e têmpera. row() desenha cada uma.
-function affixGroups(w, row) {
+function affixGroups(w, row, guess = []) {
   const p = CHAR.parts(w), head = (icon, t, more) => h("li", { className: "sect" }, h("b", {}, icon + " " + t), more && h("span", { className: "small dim" }, " ", more));
   return [p.base.length && [head("▪", "Da própria peça"), p.base.map(row)],
     p.affixes.length && [head("◆", "Afixos", spareNote(w)), p.affixes.map(row)],
     p.temper.length && [head("⚒", "Têmpera", "feita no Ferreiro"), p.temper.map(row)],
-    (w.plus?.length || w.more?.length) && [head("✧", "Da temporada"), seasonLines(w)]].filter(Boolean).flat(4);
+    (w.plus?.length || w.more?.length || guess.length) && [head("✧", w.more?.length ? "Da temporada" : "Horádrico", !w.more?.length && "não ocupa lugar de afixo"), seasonLines(w), horaGuess(guess)]].filter(Boolean).flat(4);
 }
 function itemCard(v, s) {
   const g = v.gear[s];
@@ -186,7 +189,7 @@ function itemCard(v, s) {
         h("h3", { className: "r-" + g.rarity }, g.name, nameStars(g)), enName(g.name, g.en))),
     h("ul", {}, affixGroups(g, (a) => h("li", { className: a.ok ? "ok" : "" }, h("label", {},
       h("input", { type: "checkbox", checked: a.ok, onchange: (e) => { a.ok = e.target.checked; e.target.closest("li").className = a.ok ? "ok" : ""; save(); } }),
-      h("span", {}, a.ga && gmark(markKind(a)), affixText(a), enName(a.t, a.en)))))),
+      h("span", {}, a.ga && gmark(markKind(a)), affixText(a), enName(a.t, a.en)))), CONJ.jewelHint(g, s, v.gear))),
     sockLines(null, g, s, false),
     h("p", { className: "power" }, powerText(g, s)),
     h("div", { className: "end" }, h("label", { className: "own-l" }, h("input", { type: "checkbox", checked: g.own, onchange: (e) => { g.own = e.target.checked; save(); draw(); } }), "Tenho este item"), h("button", { className: "quiet small", onclick: () => itemDialog(v, s) }, "Editar")));
@@ -352,7 +355,7 @@ function newDialog() {
 
 function byName(list, name) { const f = fold(name.trim()); return list.find((x) => fold(x.p) === f || fold(x.e) === f); }
 function itemDialog(v, s) {
-  editItem(SLOTS[s], v.gear[s], (g) => { g.hand = true; if (D4.main4(g)) toast("Cabem 4 afixos em uma peça. Guardei os 4 primeiros, com a vez para os maiores.", 6000); v.gear[s] = g; save(); draw(); }, "Tirar da build", () => { delete v.gear[s]; save(); draw(); });
+  editItem(SLOTS[s], v.gear[s], (g) => { g.hand = true; if (D4.main4(g, s) && g.spare) toast("Cabem 4 afixos em uma peça. Guardei os 4 primeiros, com a vez para os maiores.", 6000); v.gear[s] = g; save(); draw(); }, "Tirar da build", () => { delete v.gear[s]; save(); draw(); });
 }
 function editItem(title, old, done, removeLabel, remove) {
   const g = structuredClone(old || { name: "", en: "", type: "", rarity: "legendary", desc: "", affixes: [], sockets: [], own: false });
@@ -477,11 +480,11 @@ $("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides()
 $("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; $("#bKeys").onclick = keysDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
 (async () => {
   try {
-    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { const asks4 = (c.trade?.buy || []).filter((x) => D4.main4(x.want)).length; if (CHAR.recast(c, index()) || asks4) save(c); }); builds.forEach((b) => { if (D4.trim4(b)) persist(b); }); baseline(chars);
+    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { const asks4 = (c.trade?.buy || []).filter((x) => D4.main4(x.want, x.slot)).length; if (CHAR.recast(c, index()) || asks4) save(c); }); builds.forEach((b) => { if (D4.trim4(b)) persist(b); }); baseline(chars);
     evTick(); setInterval(evTick, 5000); keysHear(); quietly(lookData()); setInterval(() => quietly(lookData()), 36e5);
     // Atrás do jogo, nada fica se mexendo: desenhar à toa ocupa a placa de vídeo
     const still = (on) => () => document.documentElement.classList.toggle("still", on);
-    window.addEventListener("blur", still(true)); window.addEventListener("focus", still(false)); quietly(iaBoot());
+    window.addEventListener("blur", still(true)); window.addEventListener("focus", still(false)); quietly(iaBoot()); setTimeout(() => quietly(horaLater()), 4000);
     if (!firstTime()) open(builds.find((b) => b.id === localStorage.last) || builds.sort((a, b) => b.updated - a.updated)[0] || null);
   } catch (e) { $("#main").replaceChildren(h("p", { className: "err" }, e.message)); }
 })();

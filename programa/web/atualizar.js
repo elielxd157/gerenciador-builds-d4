@@ -60,7 +60,16 @@
   }
   // Compara o conteúdo, não a ordem em que os campos foram gravados
   const flat = (x) => JSON.stringify(x ?? null, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)), differ = (a, b) => flat(a) !== flat(b);
-  const strip = (b) => flat({ ...b, id: 0, got: 0, updated: 0, active: 0, odd: 0, variants: b.variants.map((v) => ({ ...v, id: 0 })) });
+  const strip = (b) => flat({ ...b, id: 0, got: 0, updated: 0, active: 0, odd: 0, hora: 0, variants: b.variants.map((v) => ({ ...v, id: 0 })) });
+  // Põe na build salva só o que o guia tem da temporada nas peças que continuam as mesmas. Diz quantas ganharam algo
+  function season(old, fresh) {
+    let n = 0; if (fresh.odd) old.odd = fresh.odd; else delete old.odd;
+    for (const [f, o] of pairs(old, fresh).of) for (const s in SLOTS) {
+      const a = o.gear[s], b = f.gear[s]; if (!a || !b || a.hand || !same(a, b)) continue;
+      for (const k of ["plus", "more"]) if (b[k] && flat(b[k]) !== flat(a[k])) { a[k] = structuredClone(b[k]); n++; }
+    }
+    return n;
+  }
   // old: a build salva; fresh: a que acabou de vir do site. Não mexe em nenhuma das duas
   function merge(old, fresh) {
     old = structuredClone(old); fresh = structuredClone(fresh);
@@ -83,6 +92,6 @@
     if (all.length) news.push({ name: "", l: all });
     return { b, news, changed: strip(b) !== strip(old) };
   }
-  const api = { merge };
+  const api = { merge, season };
   if (node) module.exports = api; else root.RENEW = api;
 })(typeof self !== "undefined" ? self : this);

@@ -6,7 +6,9 @@
   const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), letters = (s) => fold(s).replace(/['’]/g, "").replace(/[^a-z]+/g, " ").trim();
   const grams = (s) => { const t = ` ${s} `, out = []; for (let i = 0; i < t.length - 1; i++) out.push(t.slice(i, i + 2)); return out; };
   const like = (a, b) => { const x = grams(a), y = grams(b), left = [...y]; let n = 0; for (const g of x) { const i = left.indexOf(g); if (i >= 0) { left.splice(i, 1); n++; } } return (2 * n) / (x.length + y.length || 1); };
-  const names = SETS.flatMap((s) => [...new Set([s.p, s.e])].map((n) => ({ s, k: letters(n) })));
+  // O jogo em português chama este conjunto de um jeito no amuleto e de outro na linha do item
+  const ALSO = { "Correntes do Horizonte": "Correntes de Horazon" };
+  const names = SETS.flatMap((s) => [...new Set([s.p, s.e, ALSO[s.p]].filter(Boolean))].map((n) => ({ s, k: letters(n) })));
   // Nome do amuleto → conjunto. Em português, um amuleto de Carne de Abadom tem o nome de um de Fulcro de Mefis: fica null, em dúvida
   const pieces = new Map(); for (const s of SETS) for (const n of s.m) { const k = letters(n); pieces.set(k, pieces.has(k) && pieces.get(k) !== s ? null : s); }
   // Qual conjunto tem este nome? Aceita uma letra lida errada, mas não adivinha
@@ -24,6 +26,8 @@
   }
   // O texto de sempre, com o nome do conjunto escrito certo
   const tidy = (text) => { const x = line(text); return !x ? text : x.n ? countLine(x.s) : `${x.s.p}: ${x.t}`; };
+  // As duas linhas dizem a mesma coisa? O número do efeito muda de peça para peça
+  function sameLine(a, b) { const x = line(a), y = line(b); return !x || !y ? letters(a) === letters(b) : x.s === y.s && (x.n ? !!y.n : !y.n && letters(x.t) === letters(y.t)); }
   const near = (l, min, gap) => { l.sort((a, b) => b.v - a.v); const next = l.find((x) => x.s !== l[0].s); return l[0].v >= min && (!next || l[0].v - next.v > gap) ? l[0].s : null; };
   const pieceSet = (n) => { const k = letters(n); return k.length < 6 ? null : pieces.has(k) ? pieces.get(k) : near([...pieces].filter(([, s]) => s).map(([p, s]) => ({ s, v: like(p, k) })), 0.86, 0.06); };
   // De que conjunto é um amuleto do Talismã
@@ -51,6 +55,12 @@
   }
   // Os conjuntos deste equipamento
   const used = (gear) => new Set(count(gear).filter((x) => x.n > 0).map((x) => x.s));
+  // Anel ou colar lendário da build sem linha horádrica marcada no guia: a linha de joia é sempre o +1 de um conjunto, então serve o dos
+  // conjuntos que os amuletos da build usam, primeiro o que tem mais. Em arma e armadura o efeito varia, e aí não há o que dizer
+  function jewelHint(w, slot, gear) {
+    if (!/^(amulet|ring[12])$/.test(slot || "") || w?.rarity !== "legendary" || (w.plus || []).some((t) => line(t)?.n)) return [];
+    return count(gear).filter((x) => x.charms.length).sort((a, b) => b.charms.length - a.charms.length).map((x) => x.s);
+  }
   // O que a peça em uso dá a um conjunto e a outra não dá: trocar pode desligar um bônus. Se a build usa outros conjuntos, não importa
   function lost(worn, it, gear, slot, want) {
     if (!worn?.plus?.length) return null;
@@ -63,6 +73,6 @@
     const l = (it.plus || []).map(line).filter(Boolean); if (!l.length || /^(seal|charm)$/.test(it.cat)) return null;
     const uses = new Set(gears.filter(Boolean).flatMap((g) => [...used(g)])), x = l.find((y) => !uses.size || uses.has(y.s)); return x ? { set: x.s.p, one: !!x.n, sure: uses.size > 0 } : null;
   }
-  const api = { SETS, byName, isCount, countLine, line, tidy, ofCharm, count, used, lost, wantedBy };
+  const api = { SETS, byName, isCount, countLine, line, sameLine, tidy, jewelHint, ofCharm, count, used, lost, wantedBy };
   if (node) module.exports = api; else root.CONJ = api;
 })(typeof window !== "undefined" ? window : globalThis);
