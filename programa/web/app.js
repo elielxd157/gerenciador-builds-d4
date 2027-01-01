@@ -54,7 +54,7 @@ function add(b) { builds.push(b); open(b); save(b); startBuild(b); }
 let guidesOn = false, charOn = false, preview = null;
 // Telas de consulta: "now", "map", "uniq", "obol" ou "cmp"
 let tool = "";
-const TOOLS = { now: ["#bNow", () => drawNow()], map: ["#bMap", () => drawMap()], uniq: ["#bUniq", () => drawUniques()], obol: ["#bObol", () => drawObol()], cmp: ["#bCmp", () => drawCompare()] };
+const TOOLS = { now: ["#bNow", () => drawNow()], map: ["#bMap", () => drawMap()], uniq: ["#bUniq", () => drawUniques()], obol: ["#bObol", () => drawObol()], cmp: ["#bCmp", () => drawCompare()], site: ["#bSite", () => drawSite()] };
 function goTool(k) { guidesOn = charOn = eventsOn = false; preview = null; tool = k; draw(); $("#main").scrollTop = 0; }
 function open(b) { cur = b; guidesOn = charOn = eventsOn = false; tool = ""; if (b !== preview) preview = null; if (b && b !== preview && closedSites.has(b.source)) toggleSite(b.source); tab = "gear"; step = {}; if (b && !preview) localStorage.last = b.id; fillLists(); draw(); }
 const variant = () => cur.variants[cur.active] || cur.variants[0];
@@ -476,7 +476,7 @@ document.addEventListener("click", (e) => {
   call("/api/open?url=" + encodeURIComponent(a.href), { method: "POST" }).catch((x) => toast(x.message));
 });
 for (const b of document.querySelectorAll("#side [data-i]")) b.prepend(icon(b.dataset.i, 20)); $("#bWatch").onclick = toggleWatch;
-$("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bCmp").onclick = () => showCompare(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
+$("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bSite").onclick = () => goTool("site"); siteStart(); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bCmp").onclick = () => showCompare(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
 $("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; $("#bKeys").onclick = keysDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
 (async () => {
   try {

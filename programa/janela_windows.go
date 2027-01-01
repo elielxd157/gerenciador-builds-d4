@@ -116,9 +116,13 @@ func run(s *server, url, root string) {
 		}
 		setFront.Call(hwnd)
 	}
-	s.up.quit = func() { w.Dispatch(w.Terminate) }
+	page := &sitePage{parent: hwnd, root: root, do: w.Dispatch, say: w.Eval, make: newEdge}
+	s.up.quit = func() { w.Dispatch(func() { page.over = true; w.Terminate() }) }
 	panel.start(hwnd, scale, root, w.Dispatch, s.isOver)
 	s.flip = panel.flip
+	if !siteFell(root) {
+		s.site = func(a siteAsk) { w.Dispatch(func() { page.ask(a) }) }
+	}
 	w.Navigate(url)
 	w.Run()
 	time.Sleep(300 * time.Millisecond) // deixa terminar uma gravação em andamento

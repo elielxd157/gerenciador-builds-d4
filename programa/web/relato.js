@@ -8,12 +8,12 @@ function fault(e) {
 addEventListener("error", (e) => { if (e.error || e.message) fault(e.error || e.message); });
 addEventListener("unhandledrejection", (e) => fault(e.reason));
 { const old = console.error; console.error = (...a) => { fault(a.find((x) => x instanceof Error) || a[0]); old.apply(console, a); }; }
-const screenName = () => guidesOn ? "Guias do Maxroll" : eventsOn ? "Eventos" : tool ? { now: "O que fazer agora", map: "Mapa", uniq: "Únicos por chefe", obol: "Curiosidades", cmp: "Comparar builds" }[tool] : charOn ? "Meu personagem, aba " + ctab : cur ? "Build, aba " + tab : "Início";
+const screenName = () => guidesOn ? "Guias do Maxroll" : eventsOn ? "Eventos" : tool ? { now: "O que fazer agora", map: "Mapa", uniq: "Únicos por chefe", obol: "Curiosidades", cmp: "Comparar builds", site: "Diablo.trade" }[tool] : charOn ? "Meu personagem, aba " + ctab : cur ? "Build, aba " + tab : "Início";
 // O nome dos personagens é da pessoa: sai do texto técnico
 const noNames = (t) => chars.reduce((s, c) => (c.name.length > 2 ? s.replaceAll(c.name, "…") : s), t);
 function faultText({ sistema, erros }, where) {
   const l = [...erros, ...FAULTS].slice(-8);
-  return noNames([`Versão ${upd?.version || "?"}, ${sistema}`, `Tela: ${where}`, `Acompanhando o jogo: ${watching ? "sim" : "não"}`, ...[...new Set(builds.flatMap((b) => b.odd || []))].slice(0, 8).map((x) => `Campo do guia que não conheço: ${x}`), `Janela ${innerWidth}x${innerHeight}, escala ${Math.round(devicePixelRatio * 100)}%`, l.length ? "Últimos erros:" : "Nenhum erro anotado.", ...l].join("\n"));
+  return noNames([`Versão ${upd?.version || "?"}, ${sistema}`, `Tela: ${where}`, `Acompanhando o jogo: ${watching ? "sim" : "não"}`, ...[...new Set(builds.flatMap((b) => b.odd || []))].slice(0, 8).map((x) => `Campo do guia que não conheço: ${x}`), ...(where === "Diablo.trade" && site.cards.has(site.on) ? ["Último anúncio:", ...LISTING.sample(site.cards.get(site.on).rows)] : []), `Janela ${innerWidth}x${innerHeight}, escala ${Math.round(devicePixelRatio * 100)}%`, l.length ? "Últimos erros:" : "Nenhum erro anotado.", ...l].join("\n"));
 }
 async function reportDialog() {
   const where = screenName(); let info; try { info = faultText(await (await call("/api/report")).json(), where); } catch (e) { return toast(e.message); }

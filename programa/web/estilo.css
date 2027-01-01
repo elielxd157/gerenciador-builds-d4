@@ -393,3 +393,13 @@ h3.sec{display:flex;align-items:center;gap:14px}h3.sec::after{content:"";flex:1;
 .gm-power .a{fill:#cf942f;stroke:#2a1a06;stroke-width:.700}.gm-unique .a{fill:#cdb7a8}.gm-temper .a{fill:#e9e4da}.gm-own .a{fill:#8d887d}
 .n-cap,.n-qual{font-weight:inherit}.n-cap{color:#ffb020}.n-qual{color:#b5b3ff}.item li.ok .n-cap{color:#b98a3c}
 .gstars{white-space:nowrap;margin-left:8px}.gstars .gm{margin-right:3px;vertical-align:-4px}.qual1 .gm{margin:0 4px 0 1px}
+
+/* Diablo.trade dentro do programa */
+#main:has(>.market){padding:0;overflow:hidden;display:flex}#main>.market{max-width:none;flex:1;min-width:0;display:grid;grid-template-columns:318px minmax(0,1fr)}
+#sitepane{overflow:auto;padding:14px 14px 30px;border-right:1px solid #33291f;display:grid;gap:12px;align-content:start}#sitepane h3.sec{margin:4px 0 0}#sitepane .hint{margin:0;padding:10px 2px}
+.sframe{display:flex;flex-direction:column;min-width:0;min-height:0}#sitebar{flex:none;flex-wrap:nowrap;gap:4px;padding:6px 10px;border-bottom:1px solid #33291f;background:#171413;min-height:46px}#sitehole{flex:1;min-height:0;display:grid;place-items:center;background:#0c0b0a}.snote{display:grid;gap:10px;justify-items:center;text-align:center;padding:20px;max-width:46ch}
+.sjudge{margin:-14px -16px 10px;padding:7px 16px;font-weight:600;border-bottom:1px solid #0006}.sjudge.good{background:#16351f;color:#7fd88f}.sjudge.look{background:#3a2c12;color:#f0c66a}.sjudge.none{background:#1b1a19;color:var(--dim)}
+.swants{display:grid;gap:3px}.swant{border:1px solid transparent;border-radius:4px}.swant.on{border-color:#5b4a35;background:#1d1815}.swant>button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:5px 8px;background:none;border-color:transparent}.swant>button:hover{background:var(--card)}.swant .thumb{width:34px;height:34px;object-fit:contain;flex:none}.swant span.grow{min-width:0;display:grid;line-height:1.25}.swant b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.swant small{color:var(--dim)}.swant>button .ico{color:#a08c6c}
+.sfil{display:flex;flex-wrap:wrap;gap:5px;padding:2px 8px 9px}.sfil small{flex-basis:100%}.sfil button{padding:3px 9px;font-size:13px}
+body:has(.market) #toast{left:auto;right:auto;transform:none;margin-left:14px;max-width:290px;bottom:14px}
+@media(max-width:900px){#main:has(>.market){overflow:hidden;height:calc(100vh - 8px)}#main>.market{grid-template-columns:1fr;grid-template-rows:minmax(150px,38%) minmax(0,1fr)}#sitepane{border-right:0;border-bottom:1px solid #33291f}}

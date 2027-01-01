@@ -14,6 +14,7 @@ Se o Windows avisar que o programa é desconhecido, clique em **Mais informaçõ
 ## O que ele faz
 
 - Traz builds do Maxroll e mostra os itens, as habilidades e a excelência como no jogo. Também compara duas builds.
+- Abre o diablo.trade na própria janela e mostra quais anúncios melhoram a sua build.
 - Lê na tela o que você está usando e diz o que falta para a build.
 - Abre por cima do jogo com a tecla F8.
 - Avisa da Maré Infernal, da Legião e do chefe mundial.

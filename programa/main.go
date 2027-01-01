@@ -70,9 +70,10 @@ type server struct {
 	cache  string // dados de jogo do Maxroll, renovados a cada 24h
 	copies string // cópias de segurança automáticas
 	http   *http.Client
-	show   func() // traz a janela para a frente
-	motor  *motor // a IA do próprio programa
-	flip   func() // abre o programa por cima do jogo, ou volta para o jogo
+	show   func()        // traz a janela para a frente
+	motor  *motor        // a IA do próprio programa
+	flip   func()        // abre o programa por cima do jogo, ou volta para o jogo
+	site   func(siteAsk) // o diablo.trade dentro da janela
 	over   atomic.Bool
 	keys   heard // o que foi apertado com o jogo na frente
 	up     updates
@@ -295,6 +296,8 @@ func (s *server) handler(addr string) http.Handler {
 	m.HandleFunc("GET /img/{path...}", s.picture)
 	m.HandleFunc("POST /api/open", s.openLink)
 	m.HandleFunc("POST /api/show", s.focus)
+	m.HandleFunc("GET /api/site", s.trade)
+	m.HandleFunc("POST /api/site", s.trade)
 	m.HandleFunc("POST /api/notice", s.notify)
 	m.HandleFunc("GET /api/tecla/{what}", s.key)
 	m.HandleFunc("GET /api/jogo", func(w http.ResponseWriter, _ *http.Request) {
@@ -314,7 +317,7 @@ func (s *server) openLink(w http.ResponseWriter, r *http.Request) {
 	raw := r.URL.Query().Get("url")
 	u, err := checkURL(raw)
 	// Estes só abrem no navegador da pessoa; o programa nunca baixa nada deles.
-	if err != nil && (strings.HasPrefix(raw, "https://diablo.trade/") || raw == vcLink) {
+	if err != nil && (tradeURL(raw) || raw == vcLink) {
 		u, err = url.Parse(raw)
 	}
 	if err != nil {

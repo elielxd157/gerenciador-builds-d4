@@ -1,6 +1,5 @@
 "use strict";
 // Aba Comércio: o que comprar, o que vender e o histórico de trocas do personagem.
-const TRADE = "https://diablo.trade/listings/items";
 let offers = [];
 const folds = { ideas: true, rest: true };
 const trade = () => { const t = (me.trade ||= {}); t.buy ||= []; t.log ||= []; return t; };
@@ -38,8 +37,8 @@ function tradeView(b, v) {
   const file = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: (e) => { readPrints(e.target.files); e.target.value = ""; } });
   const site = h("div", { className: "read", style: "margin-top:0" },
     h("div", { className: "row" }, h("b", { className: "grow" }, "Vale a pena comprar?"), h("button", { onclick: clip }, "Colar print do anúncio"), h("button", { onclick: () => file.click() }, "Abrir prints"), file,
-      h("a", { href: TRADE, target: "_blank", rel: "noopener noreferrer" }, "Abrir diablo.trade")),
-    h("p", { className: "small dim" }, "Achou um item no site? Recorte o anúncio com Win+Shift+S e aperte Ctrl+V aqui. O programa compara com o que você usa. O site abre no seu navegador. Para repetir uma busca, filtre no site e cole o link no item da lista."));
+      h("button", { className: "primary", onclick: () => goTool("site") }, "Abrir diablo.trade")),
+    h("p", { className: "small dim" }, "Dentro do programa, o diablo.trade já mostra quais anúncios melhoram a sua build. Achou um item em outro lugar? Recorte com Win+Shift+S e aperte Ctrl+V aqui."));
 
   // ---- comprar
   const key = (w) => w.en || w.name, now = t.buy.filter((x) => ofStage(x, v)), other = t.buy.filter((x) => !ofStage(x, v)), listed = new Set(now.map((x) => x.slot + key(x.want)));
@@ -51,12 +50,7 @@ function tradeView(b, v) {
       h("ul", {}, affixGroups({ ...x.want, affixes: x.want.affixes.filter((a) => a.k !== "t") }, (a) => h("li", {}, a.t))),
       CHAR.parts(x.want).temper.length > 0 && h("p", { className: "small dim" }, "⚒ Não precisa vir no item. Você faz depois no Ferreiro: " + names(CHAR.parts(x.want).temper) + "."),
       h("label", { className: "row dest" }, h("span", { className: "small dim" }, "Pago até"), goldInput(x.max, (n) => { x.max = n; save(me); }, "Máximo de ouro")),
-      h("label", { className: "row dest" }, h("span", { className: "small dim" }, "Busca"), h("input", { className: "price", type: "url", value: x.link || "", placeholder: "Cole o link da busca no site", "aria-label": "Link da busca", onchange: (e) => {
-        const u = e.target.value.trim();
-        if (u && !u.startsWith("https://diablo.trade/")) { toast("Use um link que comece com https://diablo.trade/"); e.target.value = x.link || ""; return; }
-        x.link = u; changed();
-      } }), x.link && h("a", { className: "small", href: x.link, target: "_blank", rel: "noopener noreferrer" }, "Abrir busca")),
-      h("div", { className: "row dest" }, h("button", { onclick: () => copy(CHAR.buyAd(x.want, x.slot, x.max), "Anúncio copiado, em inglês") }, "Copiar anúncio"),
+      h("div", { className: "row dest" }, h("button", { onclick: () => siteFind(x) }, x.link ? "Abrir busca" : "Buscar no site"), h("button", { onclick: () => copy(CHAR.buyAd(x.want, x.slot, x.max), "Anúncio copiado, em inglês") }, "Copiar anúncio"),
         CHAR.isUnique(x.want) && x.want.en && h("button", { onclick: () => copy(x.want.en, "Nome em inglês copiado") }, "Copiar nome"),
         h("button", { onclick: () => closeDeal("buy", `${wantName(x.want)}, ${SLOTS[x.slot]}`, x.max, drop) }, "Comprei"), h("button", { className: "quiet small", onclick: () => { drop(); changed(); } }, "Tirar")));
   };

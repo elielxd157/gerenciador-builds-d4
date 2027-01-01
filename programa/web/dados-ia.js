@@ -163,7 +163,7 @@ function iaPrice(who, question, cited, now) {
   const c = cited.find((o) => ["rune", "unique", "aspect"].includes(o.kind)), q = KNOW.words(question).join(" "), seen = !c && !/\brunas?\b/.test(q) && iaSeen(who, now), name = c ? c.x.p : seen ? called(seen.it) : "", of = c?.kind === "rune" ? ` da runa ${name}` : name ? ` de ${name}` : "";
   const en = c ? c.x.e : seen ? seen.it.en : "", mine = name ? [...(who.trade?.log || [])].filter((x) => x.price && x.name.includes(name)).slice(0, 1).map((x) => `Você anotou uma ${x.kind === "buy" ? "compra" : "venda"} por ${CHAR.goldText(x.price)}, em ${new Date(x.at).toLocaleDateString("pt-BR")}.`) : [];
   const locked = (c?.kind === "unique" && UNIQ.from(c.x).kind === "mythic") || (seen && seen.it.rarity === "mythic"), tips = seen && !seen.eq ? iaItem(who, now).say : [];
-  return { h: "PREÇO", l: [`Não sei o preço${of}. O programa não lê os anúncios do diablo.trade.`, locked ? "Únicos míticos não costumam ser trocáveis." : `Para ver quanto pedem agora, abra o site e busque ${en || name ? "por " + (en || name) : "pelo nome do item, em inglês"}. Compare alguns anúncios, porque o valor muda bastante.`, !locked && /\bvend(o|e|er)\b/.test(q) && "Para vender, a aba Comércio monta o anúncio em inglês. É só colar no site.", ...mine, ...tips] };
+  return { h: "PREÇO", l: [`Não sei o preço${of}. O programa não guarda os preços do diablo.trade.`, locked ? "Únicos míticos não costumam ser trocáveis." : `Para ver quanto pedem agora, abra Diablo.trade no menu e busque ${en || name ? "por " + (en || name) : "pelo nome do item, em inglês"}. Compare alguns anúncios, porque o valor muda bastante.`, !locked && /\bvend(o|e|er)\b/.test(q) && "Para vender, a aba Comércio monta o anúncio em inglês. É só colar no site.", ...mine, ...tips] };
 }
 function iaStatus(who) {
   const { b, v } = target(who); if (!v) return { h: "COMO ESTÁ O PERSONAGEM", l: [`${CLASSES[who.cls]}${who.level ? `, nível ${who.level}` : ""}. Você ainda não escolheu uma build para seguir, então não tenho com o que comparar.`] };
@@ -291,7 +291,8 @@ function iaFacts(question, { who = me, before = "", now = Date.now() } = {}) {
 }
 // O que a tela oferece junto da resposta: [texto do botão, endereço ou ação]
 function iaGo(question, who) {
-  const want = KNOW.intent(question), { b } = target(who); if (isPrice(question, KNOW.cited(question, iaNameList(who.cls)))) return ["Abrir diablo.trade", TRADE];
+  const want = KNOW.intent(question), { b } = target(who), cited = KNOW.cited(question, iaNameList(who.cls)), u = cited.find((o) => o.kind === "unique")?.x;
+  if (isPrice(question, cited)) return ["Ver no diablo.trade", () => siteOpen(u?.e ? LISTING.searchLink({ rarity: "unique", en: u.e }) : LISTING.HOME)];
   return want === "tier" ? ["Ver as tier lists", () => showGuides()] : want === "order" && b?.url ? ["Abrir o guia no navegador", b.url] : null;
 }
 // Vale perguntar à IA depois da resposta do programa? Só com dados que ela possa explicar
