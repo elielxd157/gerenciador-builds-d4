@@ -23,7 +23,7 @@ function iaCore(who = me) {
   if (m) out.push(`Mercenário que a build pede: ${m}.${r ? ` Reforço: ${r}.` : ""}`);
   return out.join("\n");
 }
-const plainItem = (it) => `${it.orig && it.orig !== it.name ? `${it.orig} (${it.name})` : it.name}${it.power ? `, poder ${it.power}` : ""}: ${it.affixes.map((a) => a.t + (a.k === "t" ? " [têmpera]" : "") + (a.ga ? " [maior]" : "")).join("; ") || "sem afixos lidos"}${it.pw?.some(Boolean) ? `; ${CHAR.isUnique(it) ? "poder" : "aspecto"} com ${CHAR.powerSay(it)}` : ""}`;
+const plainItem = (it) => `${it.orig && it.orig !== it.name ? `${it.orig} (${it.name})` : it.name}${it.power ? `, poder ${it.power}` : ""}${it.q ? `, qualidade ${it.q}` : ""}: ${it.affixes.map((a) => a.t + (a.k === "t" ? " [têmpera]" : "") + (a.ga ? " [maior]" : "")).join("; ") || "sem afixos lidos"}${it.plus?.length ? `; bônus de conjunto: ${it.plus.join("; ")}` : ""}${it.pw?.some(Boolean) ? `; ${CHAR.isUnique(it) ? "poder" : "aspecto"} com ${CHAR.powerSay(it)}` : ""}`;
 // Descrições do catálogo têm # no lugar do número: entra o do jogo quando se sabe, ou X
 const plainDesc = (d, n) => POWER.text(d, n);
 const shorten = (t, n) => (t.length <= n ? t : t.slice(0, n).replace(/[\s,;:.]*\s\S*$/, "") + "…");

@@ -72,8 +72,8 @@ const addRead = (lines, offer, tab) => addItem(CHAR.settle(CHAR.parseItem(lines,
 function addItem(it, offer) {
   if (!CHAR.readable(it)) return "none";
   if (offer) { offers.unshift(it); return "new"; } // anúncio de outra pessoa: não é item seu
-  const had = [...me.inbox, ...me.bag, ...Object.values(me.gear)].find((x) => sig(x) === sig(it) || (CHAR.twin(it) && CHAR.covers(x, it)));
-  if (had) { const learned = !had.iconed && CHAR.learn(had, it); if ([CHAR.plug(had, it, index()), learned, CHAR.rolls(had, it, true)].some(Boolean)) { snaps.set(me.id, CHAR.snap(me)); save(me); } return "same"; }
+  const had = [...me.inbox, ...me.bag, ...Object.values(me.gear)].find((x) => sig(x) === sig(it) || ((CHAR.twin(it) || it.plus) && CHAR.covers(x, it)));
+  if (had) { const learned = !had.iconed && CHAR.learn(had, it); if ([CHAR.plug(had, it, index()), learned, CHAR.refine(had, it), CHAR.rolls(had, it, true)].some(Boolean)) { snaps.set(me.id, CHAR.snap(me)); save(me); } return "same"; }
   me.inbox.push(it); save(me); return "new";
 }
 // Tenta cada descrição do print, em até três tamanhos, até uma dar um item. "bad": viu um item, mas a leitura saiu torta
@@ -200,14 +200,19 @@ function verdict(it, v) {
 }
 // Cabeçalho da descrição como no jogo: nome, tipo e poder à esquerda, desenho da peça à direita
 const title = (it, slot, key) => h("header", {}, h("div", { className: "grow" }, h("h3", { className: "r-" + it.rarity }, called(it)), h("div", {}, (it.type || slot) + (CHAR.twin(it) && it.cat === "charm" ? ", peça do Talismã" : "")), it.power > 0 && h("div", {}, "Poder do item: " + it.power),
-  it.orig && called(it) !== it.name && h("div", { className: "small r-" + it.rarity }, it.name), it.orig && called(it) !== it.orig && h("div", { className: "small dim" }, it.orig)), sockIcon(itemIcon(it, key), sockRows(it, null)));
+  it.orig && called(it) !== it.name && h("div", { className: "small r-" + it.rarity }, it.name), it.orig && CHAR.fold(called(it)) !== CHAR.fold(it.orig) && h("div", { className: "small dim" }, it.orig)), sockIcon(itemIcon(it, key), sockRows(it, null)));
 // Quanto o afixo está perto do máximo: "20 de 22"
-const rollTag = (a) => Array.isArray(a.r) && h("span", { className: "roll" + (a.r[2] >= a.r[1] ? " top" : ""), title: `O jogo sorteia este número de ${nf(a.r[0])} a ${nf(a.r[1])}` }, a.r[2] >= a.r[1] ? " no máximo" : ` ${nf(a.r[2])} de ${nf(a.r[1])}`);
+const rollTag = (a, it) => {
+  const r = CHAR.rollAt(a, it?.q), n = r && Math.round(r.n * 10) / 10, cap = a.cap && h("span", { className: "roll top", title: "Este afixo ganhou o bônus final da maximização: mais 50%" }, " bônus final");
+  return [r && h("span", { className: "roll" + (r.top ? " top" : ""), title: `O jogo sorteia este número de ${nf(r.lo)} a ${nf(r.hi)}.${it?.q ? ` O seu saiu ${nf(n)}, e o resto vem da qualidade ${it.q}.` : ""}` }, r.top ? " no máximo" : ` ${it?.q ? "sorteou " : ""}${nf(n)} de ${nf(r.hi)}`), cap];
+};
 const nf = (n) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const tempTag = (a) => a.k === "t" && h("span", { className: "tmp" }, " ⚒ têmpera");
 // Armadura ou resistência que a peça já traz: não é afixo e não conta para a build
-const baseLine = (it) => it.base && h("p", { className: "base" }, it.base);
-const affixList = (it) => [baseLine(it), it.affixes.length > 0 && h("ul", { className: "afs" }, it.affixes.map((a) => h("li", {}, a.t, a.ga && h("span", { className: "ga" }, " ★ maior"), rollTag(a), tempTag(a))))];
+const baseLine = (it) => [it.q > 0 && h("p", { className: "base qual1" }, `Qualidade ${it.q}`), it.base && h("p", { className: "base" }, it.base)];
+// Bônus de um conjunto do Talismã que a peça traz: fica à parte, porque não é afixo
+const plusLines = (it, tag) => (it.plus || []).map((t) => h("li", { className: "plus" }, tag && h("i", { role: "img", "aria-label": "Bônus de conjunto" }, "✧"), h("span", {}, t, h("small", {}, "Bônus de conjunto: não conta como afixo"))));
+const affixList = (it) => [baseLine(it), it.affixes.length > 0 && h("ul", { className: "afs" }, it.affixes.map((a) => h("li", {}, h("span", {}, a.t), h("span", { className: "tags" }, a.ga && h("span", { className: "ga" }, "★ maior"), rollTag(a, it), tempTag(a)))), plusLines(it))];
 // O que a peça em uso tem de verdade, na ordem do jogo, e o que disso serve para a build
 const LINE = { g: ["★", "Afixo maior"], t: ["⚒", "Têmpera"], i: ["▪", "Da própria peça"], e: ["◆", "Afixo"] };
 // O que o aspecto faz. Dois aspectos podem ter o mesmo nome em português: o texto ou o nome em inglês desempata
@@ -216,7 +221,7 @@ function aspectOf(g) {
   return l.find((x) => x.d === g.desc || (g.en && x.e === g.en)) || l[0] || null;
 }
 function powerText(g, slot) {
-  const x = aspectOf(g), l = POWER.parts(x ? x.d : g.desc, x?.n, g.pw, !POWER.more(slot, g.type)), more = l.some((p) => p.v && !p.x && !p.own) && POWER.more(slot, g.type);
+  const x = aspectOf(g), l = POWER.parts(x ? x.d : g.desc, x?.n, g.pw, !POWER.more(slot, g.type), g.pv), more = l.some((p) => p.v && !p.x && !p.own) && POWER.more(slot, g.type);
   const num = (p) => [h("span", { className: p.v ? "pn-v" : "", ...(p.x && { title: "Este número muda de item para item ou depende do seu personagem" }) }, p.n), p.r && h("span", { className: "roll" }, ` (${p.r})`)];
   return l.length > 0 && [l.map((p) => (p.n ? num(p) : p)), more && h("small", {}, more + ", estes números costumam ser maiores.")];
 }
@@ -230,8 +235,8 @@ function ownLines(it, c, w) {
     // A build quer o mesmo texto do outro jeito: na têmpera em vez de afixo, ou o contrário
     const other = c && !r && w.affixes.some((x) => (x.k === "t") !== (a.k === "t") && x.k !== "i" && CHAR.same(x, a));
     const note = !c ? "" : r ? (r.want.ga && !a.ga ? "Serve para a build, mas ela pede maior" : "Serve para a build") : other ? (a.k === "t" ? "A build pede este como afixo, não como têmpera" : "A build pede este na têmpera, feita no Ferreiro") : "Fora da build";
-    return h("li", { className: r ? "good" : "" }, h("i", { role: "img", "aria-label": name, className: a.ga ? "ga" : "" }, icon), h("span", {}, a.t, a.ga && h("span", { className: "ga" }, " maior"), rollTag(a), a.k === "t" && h("span", { className: "tmp" }, " têmpera"), note && h("small", {}, (r ? "✓ " : "") + note)));
-  }), power);
+    return h("li", { className: r ? "good" : "" }, h("i", { role: "img", "aria-label": name, className: a.ga ? "ga" : "" }, icon), h("span", {}, a.t, a.ga && h("span", { className: "ga" }, " maior"), rollTag(a, it), a.k === "t" && h("span", { className: "tmp" }, " têmpera"), note && h("small", {}, (r ? "✓ " : "") + note)));
+  }), plusLines(it, true), power);
 }
 // O que a build pede nesta peça e ainda falta
 function lackLines(it, c, w, slot) {

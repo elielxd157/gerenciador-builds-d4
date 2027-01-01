@@ -242,13 +242,13 @@ async function placeItem(who, p, it, news = "", sure = false) {
   const all = [...Object.values(who.gear), ...who.bag, ...who.inbox];
   if (r.kind === "same") {
     const old = all.find((x) => CHAR.covers(x, it)); if (!Object.values(who.gear).includes(old)) sawAgain(who, old, p.at === "bag" && p.look);
-    const first = old && it.iconed && !old.iconed, gems = old && CHAR.plugNews(old, it), range = old && !rolled.has(old) && CHAR.rolls(old, it) > 0, force = old && CHAR.powerNews(old, it);
-    if (first || gems || range || force) {
+    const first = old && it.iconed && !old.iconed, gems = old && CHAR.plugNews(old, it), range = old && !rolled.has(old) && CHAR.rolls(old, it) > 0, force = old && CHAR.powerNews(old, it), fine = old && CHAR.finer(old, it);
+    if (first || gems || range || force || fine) {
       if (range) rolled.add(old); // uma vez por peça: se as duas leituras não baterem, não insiste
       const two = CHAR.parseItem(await p.read(0.82), index());
       if (CHAR.agree(it, two)) {
         const swap = gems && !!old.socks, plugged = gems && CHAR.sockSig(two) === CHAR.sockSig(it) && CHAR.plug(old, it, index());
-        if ([first && CHAR.learn(old, it), plugged, range && CHAR.rolls(old, CHAR.sureRolls(it, two), true)].some(Boolean)) { if (!swap) snaps.set(who.id, CHAR.snap(who)); keep(who); } // é acerto da leitura, não mudança no item
+        if ([first && CHAR.learn(old, it), plugged, (range || fine) && CHAR.rolls(old, CHAR.sureRolls(it, two), true), fine && CHAR.refine(old, it)].some(Boolean)) { if (!swap) snaps.set(who.id, CHAR.snap(who)); keep(who); } // é acerto da leitura, não mudança no item
         // O mesmo aspecto impresso de novo, com outro número
         if (force && CHAR.agree(old, it) && !CHAR.powerNews(it, two)) { const was = CHAR.powerSay(old); old.pw = structuredClone(it.pw); keep(who); return `${called(old)}: o número do ${CHAR.isUnique(old) ? "poder" : "aspecto"} mudou de ${was} para ${CHAR.powerSay(old)}.`; }
         if (plugged && (swap || it.sockets.length)) return `${called(it)}: ${swap ? "mudou nos engastes" : "li os engastes"}: ${socketText(it)}.`;

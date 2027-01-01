@@ -28,7 +28,8 @@
       // As espadas têm traço fino e saem menos claras, mas são bem mais altas que o losango
       return tint < 15 && ((bright > 188 && best.h >= 15) || (bright > 145 && best.h >= 23)) ? "t" : "e";
     }
-    return warm > 0.3 && bright > 185 && best.h >= 16 ? "g" : "c";
+    // Sobre o fundo roxo de um único, a estrela tem menos laranja em volta, mas o meio dela é quase branco
+    return best.h >= 16 && ((warm > 0.3 && bright > 185) || (warm > 0.18 && bright > 225)) ? "g" : "c";
   }
   root.MARK = { of };
   if (typeof module !== "undefined") module.exports = root.MARK;

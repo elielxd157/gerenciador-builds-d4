@@ -60,6 +60,12 @@
     const w = ws.filter((t) => /\p{L}{2,}/u.test(t.text)); if (!w.length || w.length === ws.length) return null;
     return { x0: Math.min(...w.map((t) => t.bbox.x0)), x1: Math.max(...w.map((t) => t.bbox.x1)), y0: Math.min(...w.map((t) => t.bbox.y0)), y1: Math.max(...w.map((t) => t.bbox.y1)), n: w.map((t) => t.text).join(" ").length };
   }
+  // O número é laranja? É a cor do afixo com o bônus final da maximização; os outros são azuis ou brancos
+  function goldIn(img, box) {
+    const c = canvasOf(img, box, 1, 0, true), p = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let gold = 0, all = 0;
+    for (let i = 0; i < p.length; i += 4) { const v = Math.max(p[i], p[i + 1], p[i + 2]); if (v < 130) continue; all++; if (p[i] > p[i + 2] + 60 && p[i] > p[i + 1] * 1.15) gold++; }
+    return all > 15 && gold > 0.7 * all;
+  }
   // Há letra azul nesta faixa cinza? Área mínima do tamanho de meio algarismo
   function blueIn(img, box, u) {
     const c = canvasOf(img, box, 1, 0, true), p = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
@@ -88,11 +94,12 @@
   // Descrição de item a partir da linha do poder. O cabeçalho (nome, tipo e poder) é lido à parte, sem o
   // desenho da peça que fica à direita dele. S é a altura da tela, estimada quando o print é um recorte.
   // Até onde ler: o fundo escuro da descrição acaba, e logo abaixo ficam as ações (Equipar, Desequipar). O resto da tela não interessa
+  // O brilho, e não a cor mais forte: o fundo de alguns únicos é roxo
   function bottomOf(img, x0, y, S) {
     const H = img.height, q = 4, k = (1080 / S) / q, w = Math.min(img.width - x0, 0.29 * S), c = canvasOf(img, { x: x0, y, w, h: H - y }, k, 0, true), p = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     let run = 0;
     for (let j = 0; j < c.height; j++) {
-      let n = 0; for (let i = 0; i < c.width; i++) { const o = (j * c.width + i) * 4; if (Math.max(p[o], p[o + 1], p[o + 2]) < 66) n++; }
+      let n = 0; for (let i = 0; i < c.width; i++) { const o = (j * c.width + i) * 4; if (p[o] * 0.3 + p[o + 1] * 0.59 + p[o + 2] * 0.11 < 66) n++; }
       run = n < c.width * 0.5 ? run + 1 : 0;
       if (run * q > 56) return Math.min(H, y + (j + 1 - run) / k + 0.17 * S);
     }
@@ -124,7 +131,8 @@
       // Texto encostado na margem é da própria peça e não tem ícone; o ícone pode ter sido lido como uma letra solta, e a borda também
       const at = (v) => v / (k0 * k) + x - x0, n = l.ws.findIndex((w) => at(w.end) > 3 * u), f = l.ws[n], next = l.ws[n + 1]?.t || "";
       const edge = f && at(f.x) < 12 * u && ((f.t.match(/[\p{L}\d]/gu) || []).length > 1 || (/^\d$/.test(f.t) && !/^[+x\d]/.test(next)));
-      const m = l.text.length > 3 && !edge && icon(low + (l.y0 + l.y1) / 2 / (k0 * k)); return (m ? CHAR.MARKS[m] + " " : "") + l.text;
+      const m = l.text.length > 3 && !edge && icon(low + (l.y0 + l.y1) / 2 / (k0 * k)), v = m && l.ws.find((w) => /\d/.test(w.t));
+      return (m ? CHAR.MARKS[m] + (v && goldIn(img, { x: x + v.x / (k0 * k), y: low + l.y0 / (k0 * k), w: (v.end - v.x) / (k0 * k), h: (l.y1 - l.y0) / (k0 * k) }) ? CHAR.HOT : "") + " " : "") + l.text;
     });
     // O texto e o cabeçalho são lidos ao mesmo tempo. O cabeçalho sai antes e diz se a peça já é conhecida;
     // só a peça nova precisa da segunda leitura, que confere: com leitores de sobra, ela já começa

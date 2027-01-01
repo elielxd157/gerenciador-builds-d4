@@ -1,6 +1,4 @@
-F8 abre o programa por cima do jogo, e F8 de novo volta. As teclas se trocam em Teclas no jogo.
-Filtro de loot feito para a sua build. O jogo está recusando códigos de filtro desde 01/12, então por enquanto a tela mostra como montar as regras à mão.
-Rota dos altares por cima do jogo: F7 marca a parada como feita e mostra a próxima.
-Alarmes de eventos: vários horários, sons, volume, voz, quais chefes e um sino para um evento só.
-Comparar builds: veja o que muda e quantas das suas peças já servem.
-Os dados da temporada agora chegam sozinhos, sem trocar o programa.
+Peças maximizadas: a qualidade é lida, e cada afixo mostra quanto foi sorteado de verdade.
+O conselho compara as peças sem contar a qualidade. Uma peça solta melhor que a sua não vira mais "pode vender".
+Únicos de fundo roxo, como a Coroa de Lúcion, agora são lidos até o fim, com o poder e as runas.
+Têmpera maior e bônus de conjunto não entram mais como afixos da peça.
