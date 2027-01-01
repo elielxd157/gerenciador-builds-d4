@@ -27,7 +27,9 @@ function adviceText(a) {
       rolls: a.by?.weak ? `${at}: os números dos afixos são maiores, mas a peça tem poder ${a.by.weak[0]} e a sua tem ${a.by.weak[1]}.` : `${at}: os mesmos afixos da build. Sobe: ${CHAR.rollList(a.by?.ups || [])}. Desce: ${CHAR.rollList(a.by?.downs || [])}.`,
       aspect: `${at}: tem o mesmo ${a.uniq ? "poder" : "aspecto"} que o seu e os mesmos afixos da build, mas não li o número ${a.unread === "worn" ? "da peça que você usa: pare o mouse nela" : "desta: compare no jogo"}.`,
       base: a.by?.ups?.length ? `${at}: os afixos que vêm com ela são melhores que os do seu. Sobe: ${CHAR.rollList(a.by.ups)}. O aspecto e a têmpera você põe depois.` : `${at}: nos afixos que vêm com ela, chega mais perto da build que o seu. O aspecto e a têmpera você põe depois.`,
-      swap: `${at}: ${hits(a.then || { hits: 0, all: 0 })} da build, o mesmo tanto que o seu, mas são outros afixos. Compare os dois.` }[a.why], "warn"];
+      off: `${at}: tem mais da build que o seu, mas trocar desliga o bônus de ${a.by?.off?.need} do conjunto ${a.by?.off?.s.p}.`,
+      set: a.one ? `Horádrico: soma 1 no conjunto ${a.set}${a.sure ? ", que você ou a sua build usa" : ""}.` : `Horádrico: traz um efeito do conjunto ${a.set}${a.sure ? ", que você ou a sua build usa" : ""}.`,
+      swap: `${at}: ${hits(a.then || { hits: 0, all: 0 })} da build, ${(a.then?.hits || 0) < (a.now?.hits || 0) ? `e o seu tem ${a.now.hits}. Mas ele traz outros que o guia aceita` : "o mesmo tanto que o seu, mas são outros afixos"}. Compare os dois.` }[a.why], "warn"];
     case "sell": return ["Pode vender", a.then ? a.worn && a.then.hits && a.by.way === "same" ? `${at}: igual ao seu no que a build pede.` : a.worn && a.by.downs.length ? `${at}: o mesmo da build, com números menores que os do seu. Desce: ${CHAR.rollList(a.by.downs)}.` : `${at}: ${hits(a.then)} da build.${now}` : "Não serve para nenhuma build salva.", "bad"];
   }
   return null;

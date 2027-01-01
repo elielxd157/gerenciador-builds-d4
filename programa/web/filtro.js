@@ -70,7 +70,7 @@
   // Os afixos desta peça que podem vir em um item do chão, com o número do filtro
   function wanted(w, ix) {
     const out = [];
-    for (const a of CHAR.parts(w).affixes) { const x = rolled(CHAR.affixOf(ix, a.t), ix), id = x && DATA.a[x.i[0]]; if (id && !out.some((q) => q.id === id)) out.push({ id, a, name: affixName(x) }); }
+    for (const a of [...CHAR.parts(w).affixes, ...(w.spare || [])]) { const x = rolled(CHAR.affixOf(ix, a.t), ix), id = x && DATA.a[x.i[0]]; if (id && !out.some((q) => q.id === id)) out.push({ id, a, name: affixName(x) }); }
     return out.slice(0, MAX.affixes);
   }
   const typeOf = (slot, w, cat) => {

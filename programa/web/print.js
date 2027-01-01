@@ -34,7 +34,8 @@
   }
 
   // Texto claro em fundo escuro vira texto escuro em fundo claro, com altura boa para leitura.
-  function canvasOf(img, box, scale, low = 50, dark = false) {
+  // red: olha só o vermelho. O nome da peça tem muito, e o brilho verde ou azul do alto da descrição quase nenhum
+  function canvasOf(img, box, scale, low = 50, dark = false, red = false) {
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(box.w * scale)); c.height = Math.max(1, Math.round(box.h * scale));
     const g = c.getContext("2d", { willReadFrequently: true });
@@ -49,7 +50,7 @@
       g.putImageData(d, 0, 0); return c;
     }
     for (let i = 0; i < p.length; i += 4) {
-      const v = 255 - Math.min(255, Math.max(0, (Math.max(p[i], p[i + 1], p[i + 2]) - low) * (low > 50 ? 2.4 : 1.5)));
+      const v = 255 - Math.min(255, Math.max(0, ((red ? p[i] : Math.max(p[i], p[i + 1], p[i + 2])) - low) * (low > 50 ? 2.4 : 1.5)));
       p[i] = p[i + 1] = p[i + 2] = v;
     }
     g.putImageData(d, 0, 0);
@@ -79,7 +80,7 @@
       // x: onde começa o texto de verdade, sem os riscos da borda que viram letras soltas
       const ws = l.words || []; let i = ws.findIndex((t) => /\p{L}{3,}|\d{2,}/u.test(t.text));
       while (i > 0 && /^(\d|de)$/.test(ws[i - 1].text)) i--; // "5 de Poder do Item"
-      return { text: l.text.trim(), x: i < 0 ? l.bbox.x0 : ws[i].bbox.x0, ...l.bbox, ws: ws.slice(0, 4).map((t) => ({ t: t.text, x: t.bbox.x0, end: t.bbox.x1 })), core: core(ws) };
+      return { text: l.text.trim(), sure: l.confidence, x: i < 0 ? l.bbox.x0 : ws[i].bbox.x0, ...l.bbox, ws: ws.slice(0, 4).map((t) => ({ t: t.text, x: t.bbox.x0, end: t.bbox.x1 })), core: core(ws) };
     });
   }
   const POWER = /\d.{0,6}(item ?power|(de ?)?poder ?d[eo] ?(item|objeto))|(item ?power|poder ?d[eo] ?(item|objeto))\W{0,4}\d/;
@@ -111,17 +112,25 @@
     const x0 = p.x / s, W = img.width, H = img.height, guess = (124 * (p.x1 - p.x)) / s / Math.max(8, p.text.length), cut = H < 0.75 * guess || W <= H * 1.1;
     const S = cut ? Math.min((W - x0) / 0.35, guess * 1.15) : H, x = Math.max(0, x0 - 0.008 * S), k0 = Math.min(3, Math.max(1, 1900 / S));
     const py = p.y0 / s, top = Math.max(0, py - 0.19 * S), low = Math.min(H, p.y1 / s + 0.004 * S);
+    // O começo do nome pode se perder no brilho do desenho, lá no alto: confere a faixa logo acima
+    const topLine = async (l, pitch, k, ls) => {
+      const y1 = l.y0 - 0.12 * pitch, y0 = Math.max(0, l.y0 - 1.25 * pitch), z = k0 * k; if (y1 - y0 < 0.6 * pitch || ls.some((a) => a.y1 > y0 && a.y0 < y1 && (CHAR.wornBand(a.text) || /\p{L}{4}/u.test(a.text)))) return "";
+      const r = (await recognize(canvasOf(img, { x, y: top + y0 / z, w: Math.min(W - x, 0.243 * S), h: (y1 - y0) / z }, z, 150, false, true), 7))[0];
+      return r && r.sure > 75 && upper(r.text) && Math.abs(r.x - l.x) < 0.4 * pitch && /^[\p{Lu}'’ -]{3,}$/u.test(r.text) ? r.text.toUpperCase() : "";
+    };
     const head = async (k) => {
       const ls = await recognize(canvasOf(img, { x, y: top, w: Math.min(W - x, 0.243 * S), h: low - top }, k0 * k), 6), out = [];
-      let i = ls.findLastIndex((l) => POWER.test(CHAR.fold(l.text))), y = i < 0 ? 0 : ls[i].y0, named = false; if (i < 0) return null;
+      let i = ls.findLastIndex((l) => POWER.test(CHAR.fold(l.text))), y = i < 0 ? 0 : ls[i].y0, named = null, pitch = 0; if (i < 0) return null;
       out.unshift(ls[i].text);
       // Sobe linha a linha: primeiro o tipo, depois o nome em maiúsculas; para na faixa EQUIPADO ou em um vão
       for (i--; i >= 0; i--) {
         const l = ls[i], up = upper(l.text), gap = y - l.y1;
         if (CHAR.wornBand(l.text) || gap > 0.03 * S * k0 * k || (named && !up) || l.x > 0.06 * S * k0 * k) { if (/[\p{L}]{3}/u.test(l.text)) break; continue; }
         if (!/[\p{L}]{3}/u.test(l.text)) continue;
-        named ||= up; out.unshift(up ? l.text.toUpperCase() : l.text); y = l.y0;
+        if (up) { if (named) pitch = named.y0 - l.y0; named = l; }
+        out.unshift(up ? l.text.toUpperCase() : l.text); y = l.y0;
       }
+      const above = named && await topLine(named, pitch || 0.045 * S * k0 * k, k, ls); if (above) { out.unshift(above); y -= pitch; }
       return { lines: named ? out : null, top: top + y / (k0 * k), eq: ls.some((l) => l.y1 < y && CHAR.wornBand(l.text)) };
     };
     const got = new Map(), box = { x, y: low, w: Math.min(W - x, 0.34 * S), h: Math.max(1, bottomOf(img, x0, low, S) - low) };
@@ -131,7 +140,7 @@
       // Texto encostado na margem é da própria peça e não tem ícone; o ícone pode ter sido lido como uma letra solta, e a borda também
       const at = (v) => v / (k0 * k) + x - x0, n = l.ws.findIndex((w) => at(w.end) > 3 * u), f = l.ws[n], next = l.ws[n + 1]?.t || "";
       const edge = f && at(f.x) < 12 * u && ((f.t.match(/[\p{L}\d]/gu) || []).length > 1 || (/^\d$/.test(f.t) && !/^[+x\d]/.test(next)));
-      const m = l.text.length > 3 && !edge && icon(low + (l.y0 + l.y1) / 2 / (k0 * k)), v = m && l.ws.find((w) => /\d/.test(w.t));
+      const m = l.text.length > 3 && !edge && icon(low + (l.y0 + l.y1) / 2 / (k0 * k)), v = m && l.ws.find((w, j) => /\d/.test(w.t) && !(/^\W*\d{1,2}[:;.]?$/.test(w.t) && /^[+x×]\s?\d/.test(l.ws[j + 1]?.t || "")));
       return (m ? CHAR.MARKS[m] + (v && goldIn(img, { x: x + v.x / (k0 * k), y: low + l.y0 / (k0 * k), w: (v.end - v.x) / (k0 * k), h: (l.y1 - l.y0) / (k0 * k) }) ? CHAR.HOT : "") + " " : "") + l.text;
     });
     // O texto e o cabeçalho são lidos ao mesmo tempo. O cabeçalho sai antes e diz se a peça já é conhecida;

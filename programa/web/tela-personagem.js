@@ -194,7 +194,7 @@ function verdict(it, v) {
   if (!s) return null;
   const txt = (c) => `${c.hits} de ${c.all} afixos` + (c.special ? (c.name ? " e o poder certo" : ", sem o poder da build") : "");
   if (!gear[s.slot]) return h("p", { className: "small dim" }, `Comparado com o que a build pede em ${SLOTS[s.slot]}: ${txt(s.then)}.`);
-  if (s.by.ups.length || s.by.downs.length || s.by.way === "other") return h("p", { className: "small " + (s.by.way === "up" ? "better" : s.by.way === "down" ? "dim" : "warn") }, s.by.way === "other" ? `Empata com o equipado em ${SLOTS[s.slot]}: ${txt(s.then)}. ${s.by.dark ? "Falta ler o número do poder de uma das duas. Compare no jogo." : "Os afixos não são os mesmos, compare os dois."}` : [`Mesmos afixos da build que o equipado em ${SLOTS[s.slot]}.`, s.by.ups.length && `Sobe: ${CHAR.rollList(s.by.ups)}.`, s.by.downs.length && `Desce: ${CHAR.rollList(s.by.downs)}.`, s.by.weak && `A peça é mais fraca: poder ${s.by.weak[0]}, e a sua tem ${s.by.weak[1]}.`].filter(Boolean).join(" "));
+  if (s.by.ups.length || s.by.downs.length || s.by.way === "other") return h("p", { className: "small " + (s.by.way === "up" ? "better" : s.by.way === "down" ? "dim" : "warn") }, s.by.off ? `Tem mais da build que o equipado em ${SLOTS[s.slot]}, mas trocar desliga o bônus de ${s.by.off.need} do conjunto ${s.by.off.s.p}.` : s.by.way === "other" && s.then.score < s.now.score ? `Fica perto do equipado em ${SLOTS[s.slot]}: ${txt(s.then)}, e o atual tem ${txt(s.now)}. Mas traz outros afixos que o guia aceita. Compare os dois.` : s.by.way === "other" ? `Empata com o equipado em ${SLOTS[s.slot]}: ${txt(s.then)}. ${s.by.dark ? "Falta ler o número do poder de uma das duas. Compare no jogo." : "Os afixos não são os mesmos, compare os dois."}` : [`Mesmos afixos da build que o equipado em ${SLOTS[s.slot]}.`, s.by.ups.length && `Sobe: ${CHAR.rollList(s.by.ups)}.`, s.by.downs.length && `Desce: ${CHAR.rollList(s.by.downs)}.`, s.by.weak && `A peça é mais fraca: poder ${s.by.weak[0]}, e a sua tem ${s.by.weak[1]}.`].filter(Boolean).join(" "));
   const up = s.then.score > s.now.score;
   return h("p", { className: "small " + (up ? "better" : "dim") }, up ? `Mais perto da build que o equipado em ${SLOTS[s.slot]}: ${txt(s.then)}. O atual tem ${txt(s.now)}.` : `Não supera o equipado em ${SLOTS[s.slot]}: ${txt(s.then)}.`);
 }
@@ -210,8 +210,8 @@ const nf = (n) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 }
 const tempTag = (a) => a.k === "t" && h("span", { className: "tmp" }, " ⚒ têmpera");
 // Armadura ou resistência que a peça já traz: não é afixo e não conta para a build
 const baseLine = (it) => [it.q > 0 && h("p", { className: "base qual1" }, `Qualidade ${it.q}`), it.base && h("p", { className: "base" }, it.base)];
-// Bônus de um conjunto do Talismã que a peça traz: fica à parte, porque não é afixo
-const plusLines = (it, tag) => (it.plus || []).map((t) => h("li", { className: "plus" }, tag && h("i", { role: "img", "aria-label": "Bônus de conjunto" }, "✧"), h("span", {}, t, h("small", {}, "Bônus de conjunto: não conta como afixo"))));
+// Efeito horádrico ou bônus de um conjunto do Talismã que a peça traz: fica à parte, porque não é afixo
+const plusLines = (it, tag) => (it.plus || []).map((t) => h("li", { className: "plus" }, tag && h("i", { role: "img", "aria-label": plusName(it, t) }, "✧"), h("span", {}, horaText(t), h("small", {}, `${plusName(it, t)}: não ocupa lugar de afixo`, lineState(it, t)))));
 const affixList = (it) => [baseLine(it), it.affixes.length > 0 && h("ul", { className: "afs" }, it.affixes.map((a) => h("li", {}, h("span", {}, a.t), h("span", { className: "tags" }, a.ga && h("span", { className: "ga" }, "★ maior"), rollTag(a, it), tempTag(a)))), plusLines(it))];
 // O que a peça em uso tem de verdade, na ordem do jogo, e o que disso serve para a build
 const LINE = { g: ["★", "Afixo maior"], t: ["⚒", "Têmpera"], i: ["▪", "Da própria peça"], e: ["◆", "Afixo"] };
@@ -234,21 +234,21 @@ function ownLines(it, c, w) {
     const [icon, name] = LINE[a.ga ? "g" : a.k] || LINE.e, r = c && c.rows.find((x) => x.mine === a);
     // A build quer o mesmo texto do outro jeito: na têmpera em vez de afixo, ou o contrário
     const other = c && !r && w.affixes.some((x) => (x.k === "t") !== (a.k === "t") && x.k !== "i" && CHAR.same(x, a));
-    const note = !c ? "" : r ? (r.want.ga && !a.ga ? "Serve para a build, mas ela pede maior" : "Serve para a build") : other ? (a.k === "t" ? "A build pede este como afixo, não como têmpera" : "A build pede este na têmpera, feita no Ferreiro") : "Fora da build";
+    const note = !c ? "" : r ? (r.want.ga && !a.ga ? "Serve para a build, mas ela pede maior" : "Serve para a build") : other ? (a.k === "t" ? "A build pede este como afixo, não como têmpera" : "A build pede este na têmpera, feita no Ferreiro") : c.also.includes(a) ? "O guia também aceita, mas não é um dos 4 principais" : "Fora da build";
     return h("li", { className: r ? "good" : "" }, h("i", { role: "img", "aria-label": name, className: a.ga ? "ga" : "" }, icon), h("span", {}, a.t, a.ga && h("span", { className: "ga" }, " maior"), rollTag(a, it), a.k === "t" && h("span", { className: "tmp" }, " têmpera"), note && h("small", {}, (r ? "✓ " : "") + note)));
   }), plusLines(it, true), power);
 }
 // O que a build pede nesta peça e ainda falta
 function lackLines(it, c, w, slot) {
   const p = CHAR.parts(w), miss = (k) => c.rows.filter((r) => !r.mine && (r.want.k || "e") === k).map((r) => r.want), e = c.short ? miss("e") : [], t = miss("t"), b = miss("i");
-  const group = (icon, name, more, list) => list.length > 0 && [h("li", { className: "sect" }, h("b", {}, icon + " " + name), more && h("span", { className: "small dim" }, " " + more)), list.map((a) => h("li", { className: "miss" }, h("i", {}, "–"), h("span", {}, a.t, a.ga && h("span", { className: "dim" }, " (maior)"))))];
+  const group = (icon, name, more, list) => list.length > 0 && [h("li", { className: "sect" }, h("b", {}, icon + " " + name), more && h("span", { className: "small dim" }, " ", more)), list.map((a) => h("li", { className: "miss" }, h("i", {}, "–"), h("span", {}, a.t, a.ga && h("span", { className: "dim" }, " (maior)"))))];
   const power = c.special && !c.name;
   // O atributo que já vem com o tipo da peça não conta como falta: só informa
   const born = b.length > 0 && h("p", { className: "small dim" }, "Na build, esta peça também vem com: " + b.map((a) => a.t).join("; ") + ".");
   if (it && !power && !e.length && !t.length) return h("section", { className: "lack" }, h("p", { className: "all-done" }, "✓ Já tem tudo o que a build pede nesta peça."), born);
   return h("section", { className: "lack" }, h("h4", {}, it ? "Falta para a build" : "A build pede", it && c.all > 0 && h("span", { className: "small dim" }, ` tem ${c.hits} de ${c.all}`)),
     power && h("p", { className: "small" }, CHAR.isUnique(w) && "Item: ", h("span", { className: "r-" + w.rarity }, w.name)), power && h("p", { className: "power" }, powerText(w, slot)),
-    e.length + t.length > 0 && h("ul", {}, group("◆", "Afixos", e.length > c.short ? `escolha ${c.short} destes ${e.length}` : "", e), group("⚒", "Têmpera", "feita no Ferreiro", t)), born);
+    e.length + t.length > 0 && h("ul", {}, group("◆", "Afixos", spareNote(w), e), group("⚒", "Têmpera", "feita no Ferreiro", t)), born);
 }
 function destination(it, v, take, bag) {
   const s = CHAR.slotsOf(it.cat), all = s.length ? s : Object.keys(SLOTS);
@@ -292,6 +292,7 @@ function myGear(b, v) {
   };
   return h("section", {},
     h("div", { className: "row tools" }, gearTabs(), h("span", { className: "grow" }), v && h("button", { className: "quiet", onclick: () => markBuild(b, v, mine) }, "Marcar na build o que já tenho")),
+    setsPanel(me.gear, { want }),
     dollView(v, mine, want, slotCard));
 }
 function markBuild(b, v, mine) {

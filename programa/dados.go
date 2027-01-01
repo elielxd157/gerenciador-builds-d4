@@ -32,7 +32,7 @@ const dataFormat = 1
 // Só estes arquivos da tela podem vir no pacote.
 var dataFiles = map[string]string{
 	"temporada.js": "text/javascript", "eventos-dados.js": "text/javascript", "unicos-dados.js": "text/javascript", "curiosidades-dados.js": "text/javascript",
-	"pontos-dados.js": "text/javascript", "mapa-dados.js": "text/javascript", "filtro-dados.js": "text/javascript", "catalog.json": "application/json",
+	"pontos-dados.js": "text/javascript", "mapa-dados.js": "text/javascript", "filtro-dados.js": "text/javascript", "conjuntos-dados.js": "text/javascript", "catalog.json": "application/json",
 }
 
 const (

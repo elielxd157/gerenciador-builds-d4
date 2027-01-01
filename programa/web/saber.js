@@ -78,6 +78,7 @@
     boss: /\b(chefes?|boss|bosses|chaves?|covil|covis|farm\w*|sigilo|costelinhas?|drop\w*|cai|caem|consigo|conseguir|onde (acho|encontro|pego|fica))\b/,
     obol: /\b(obol\w*|curiosidades?|provedor)\b/,
     log: /\b(mudou|mudei|mudancas?|historico|evolui\w*|progress\w*|hoje|ontem)\b/,
+    sets: /\b(quais|qual|que|quant[oa]s?|falta\w*|tenho|meus?|liga\w*|ativ\w+)\b.*\bconjuntos?\b|\bconjuntos?\b.*\b(falta\w*|tenho|liga\w*|ativ\w+)\b/,
     uses: /\b(quais|qual|que)\b.*\b(aspectos|(itens )?unicos|runas?)\b.*\b(build|uso|usar|usa|pede|preciso|precisa|falta\w*|coloco|ponho)\b/,
   };
   function topics(question) {
@@ -94,7 +95,7 @@
     gear: /\b(frac[ao]s?|pior(es)?|falta\w*|trocar|troco|melhor(o|ar)|proxim[oa]s? (item|peca)|(o que|qual|quais).* us(o|ar)|equipamento)\b/,
     skills: /\b(onde|qual|quais|que|proximo|quantos)\b.*\b(pontos?|habilidades?|aprimoramentos?)\b|\bpontos?\b.*\bonde\b/, paragon: /\b(quais|qual|que|proximo|quantos)\b.*\b(glifos?|tabuleiros?|excelencia|paragon)\b/,
     merc: /\b(quais|qual|que|quem)\b.*\b(mercenari[oa]s?|reforco)\b/, mech: /\b(quais|qual|que|quando|quantos)\b.*\b(encantamentos?|bencaos?|bencoes|tecnica|especializac\w+|livro dos mortos|juramento|estilhacos?)\b/,
-    boss: /\b(quais|qual|que|quem|quantas|onde)\b.*\b(chefes?|boss|bosses|chaves?|covil|covis|farm\w*|drop\w*|cai|caem)\b/, uses: /./, obol: TOPIC.obol, log: /\b(mudou|mudei|mudancas?|historico)\b/,
+    boss: /\b(quais|qual|que|quem|quantas|onde)\b.*\b(chefes?|boss|bosses|chaves?|covil|covis|farm\w*|drop\w*|cai|caem)\b/, uses: /./, sets: /./, obol: TOPIC.obol, log: /\b(mudou|mudei|mudancas?|historico)\b/,
   };
   const THIS = /\b((ess|est|dess|dest|ness|nest)[ea]|isso|ultimo item|acabei)\b/;
   const OPEN = /\b(por ?que|porque|motivo|explic\w*|como|compar\w*|diferenca|melhor que|pior que|ou|vale mais|estrategia|resum\w*|e se|mas)\b/;
@@ -106,6 +107,7 @@
     const T = topics(q), l = T.filter((k) => ASK[k].test(q));
     // "o que falta na luva" é sobre a peça; "esse item" já traz a peça em uso
     // "quanto tempo falta pra legião" não é sobre o que falta na build
+    if (l.includes("sets")) return ["sets"];
     if (l.includes("events")) return l.filter((k) => !["gear", "boss", "next"].includes(k));
     // "vale a pena trocar meu elmo?" é sobre a peça em uso, e não sobre um item na mira
     if (l.includes("item") && slots(question).length && !THIS.test(q)) return ["gear"];

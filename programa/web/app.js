@@ -160,17 +160,23 @@ function gearView(b, v) {
   return h("section", {},
     h("div", { className: "tools" }, h("span", {}, `Você tem ${p.have} de ${p.all} itens`),
       h("label", {}, h("input", { type: "checkbox", checked: missing, onchange: (e) => { missing = e.target.checked; draw(); } }), "Só o que falta"), enToggle()),
+    setsPanel(v.gear, { build: true }),
     gearGroups(show.filter((s) => v.gear[s]), (s) => itemCard(v, s), missing ? null : (s) => v.gear[s].own),
     !missing && h("div", {}, h("h3", { className: "sec" }, "Espaços livres"),
       h("div", { className: "row" }, show.filter((s) => !v.gear[s]).map((s) => h("button", { onclick: () => itemDialog(v, s) }, "Adicionar: " + SLOTS[s])))),
     missing && p.have === p.all && p.all > 0 && h("p", { className: "dim" }, "Você já tem todos os itens desta variante."));
 }
+// O guia listava mais afixos do que cabem na peça: os outros ficam só na dica do mouse
+const spareNote = (w) => w.spare?.length > 0 && h("span", { className: "more4", title: "Cabem 4 afixos em uma peça, então mostro os 4 que o guia põe primeiro. Ele também aceita: " + w.spare.map((a) => a.t).join("; ") }, "os 4 principais");
+// O que a build pede de horádrico nesta peça, e os outros aspectos dela
+const seasonLines = (w) => [(w.plus || []).map((t) => h("li", { className: "plus" }, horaText(t))), (w.more || []).map((t) => h("li", { className: "plus asp2" }, "Segundo aspecto: " + t))];
 // Linhas de uma peça da build, separadas como no jogo: da peça, afixos e têmpera. row() desenha cada uma.
 function affixGroups(w, row) {
-  const p = CHAR.parts(w), head = (icon, t, more) => h("li", { className: "sect" }, h("b", {}, icon + " " + t), more && h("span", { className: "small dim" }, " " + more));
+  const p = CHAR.parts(w), head = (icon, t, more) => h("li", { className: "sect" }, h("b", {}, icon + " " + t), more && h("span", { className: "small dim" }, " ", more));
   return [p.base.length && [head("▪", "Da própria peça"), p.base.map(row)],
-    p.affixes.length && [head("◆", "Afixos", p.need < p.affixes.length ? `escolha ${p.need} destes ${p.affixes.length}` : ""), p.affixes.map(row)],
-    p.temper.length && [head("⚒", "Têmpera", "feita no Ferreiro"), p.temper.map(row)]].filter(Boolean).flat(3);
+    p.affixes.length && [head("◆", "Afixos", spareNote(w)), p.affixes.map(row)],
+    p.temper.length && [head("⚒", "Têmpera", "feita no Ferreiro"), p.temper.map(row)],
+    (w.plus?.length || w.more?.length) && [head("✧", "Da temporada"), seasonLines(w)]].filter(Boolean).flat(4);
 }
 function itemCard(v, s) {
   const g = v.gear[s];
@@ -346,7 +352,7 @@ function newDialog() {
 
 function byName(list, name) { const f = fold(name.trim()); return list.find((x) => fold(x.p) === f || fold(x.e) === f); }
 function itemDialog(v, s) {
-  editItem(SLOTS[s], v.gear[s], (g) => { g.hand = true; v.gear[s] = g; save(); draw(); }, "Tirar da build", () => { delete v.gear[s]; save(); draw(); });
+  editItem(SLOTS[s], v.gear[s], (g) => { g.hand = true; if (D4.main4(g)) toast("Cabem 4 afixos em uma peça. Guardei os 4 primeiros, com a vez para os maiores.", 6000); v.gear[s] = g; save(); draw(); }, "Tirar da build", () => { delete v.gear[s]; save(); draw(); });
 }
 function editItem(title, old, done, removeLabel, remove) {
   const g = structuredClone(old || { name: "", en: "", type: "", rarity: "legendary", desc: "", affixes: [], sockets: [], own: false });
@@ -471,7 +477,7 @@ $("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides()
 $("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; $("#bKeys").onclick = keysDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
 (async () => {
   try {
-    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { if (CHAR.recast(c, index())) save(c); }); baseline(chars);
+    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { const asks4 = (c.trade?.buy || []).filter((x) => D4.main4(x.want)).length; if (CHAR.recast(c, index()) || asks4) save(c); }); builds.forEach((b) => { if (D4.trim4(b)) persist(b); }); baseline(chars);
     evTick(); setInterval(evTick, 5000); keysHear(); quietly(lookData()); setInterval(() => quietly(lookData()), 36e5);
     // Atrás do jogo, nada fica se mexendo: desenhar à toa ocupa a placa de vídeo
     const still = (on) => () => document.documentElement.classList.toggle("still", on);

@@ -23,7 +23,7 @@ function iaCore(who = me) {
   if (m) out.push(`Mercenário que a build pede: ${m}.${r ? ` Reforço: ${r}.` : ""}`);
   return out.join("\n");
 }
-const plainItem = (it) => `${it.orig && it.orig !== it.name ? `${it.orig} (${it.name})` : it.name}${it.power ? `, poder ${it.power}` : ""}${it.q ? `, qualidade ${it.q}` : ""}: ${it.affixes.map((a) => a.t + (a.k === "t" ? " [têmpera]" : "") + (a.ga ? " [maior]" : "")).join("; ") || "sem afixos lidos"}${it.plus?.length ? `; bônus de conjunto: ${it.plus.join("; ")}` : ""}${it.pw?.some(Boolean) ? `; ${CHAR.isUnique(it) ? "poder" : "aspecto"} com ${CHAR.powerSay(it)}` : ""}`;
+const plainItem = (it) => `${it.orig && it.orig !== it.name ? `${it.orig} (${it.name})` : it.name}${it.power ? `, poder ${it.power}` : ""}${it.q ? `, qualidade ${it.q}` : ""}: ${it.affixes.map((a) => a.t + (a.k === "t" ? " [têmpera]" : "") + (a.ga ? " [maior]" : "")).join("; ") || "sem afixos lidos"}${it.plus?.length ? `; ${/^(seal|charm)$/.test(it.cat) ? "bônus de conjunto" : "linha horádrica"}: ${it.plus.map(CONJ.tidy).join("; ")}` : ""}${it.pw?.some(Boolean) ? `; ${CHAR.isUnique(it) ? "poder" : "aspecto"} com ${CHAR.powerSay(it)}` : ""}`;
 // Descrições do catálogo têm # no lugar do número: entra o do jogo quando se sabe, ou X
 const plainDesc = (d, n) => POWER.text(d, n);
 const shorten = (t, n) => (t.length <= n ? t : t.slice(0, n).replace(/[\s,;:.]*\s\S*$/, "") + "…");
@@ -93,6 +93,11 @@ function iaMech(who) {
   const { b, v } = target(who), m = mechOf(who.cls), s = v && mechStatus(b, v, who); if (!s?.total) return { h: "MECÂNICA DA CLASSE", l: [m && `${m.p}: ${m.d}`, "A etapa da build não diz o que usar aí."] };
   const line = (g, o, desc) => { const w = g.wait.find((x) => x.o === o); return `${m.g.length > 1 ? g.g.p + ": " : ""}${o.p}, ${g.own.includes(o) ? "você já usa" : w ? `abre no nível ${w.q}` : "falta pôr"}.${desc ? " " + shorten(plainDesc(o.d), 300) : ""}`; }, all = (d) => s.groups.flatMap((g) => g.want.map((o) => line(g, o, d)));
   return { h: `${m.p.toUpperCase()} QUE A BUILD PEDE`, l: [m.d, ...all(true)], say: all(false) };
+}
+function iaSets(who) {
+  const { v } = target(who), mine = CONJ.count(who.gear), lack = CONJ.count(v?.gear).filter((w) => w.n > 0 && !mine.some((c) => c.s === w.s));
+  const on = (c) => c.bonus.filter((b) => b.on).map((b) => ` Bônus de ${b.need}: ${b.t}`).join("");
+  return { h: "CONJUNTOS DO TALISMÃ QUE A PESSOA USA", l: [...mine.map((c) => `${c.s.p}: ${c.n} de ${c.bonus.at(-1).need}. ${setSay(c)}${shorten(on(c), 500)}`), ...lack.map((w) => `A build usa ${w.s.p}, e você ainda não tem nenhuma peça dele.`), !mine.length && !lack.length && "Não li nenhum amuleto de conjunto nem joia horádrica no que você usa."], say: [...mine.map((c) => `${c.s.p}: você tem ${c.n}. ${setSay(c)}`), ...lack.map((w) => `A build usa ${w.s.p}, e você ainda não tem nenhuma peça dele.`), !mine.length && !lack.length && "Não li nenhum amuleto de conjunto nem joia horádrica no que você usa."] };
 }
 // Os aspectos, os únicos ou as runas que a etapa pede, com a peça
 function iaUses(who, question) {
@@ -231,6 +236,7 @@ function iaBlocks(who, now, question, kinds, cited) {
   if (T.has("paragon")) out.push(iaParagon(who));
   if (T.has("merc") && !about("merc")) out.push(iaMerc(who));
   if (T.has("mech")) out.push(iaMech(who));
+  if (T.has("sets")) out.push(iaSets(who));
   if (T.has("boss") && !drop && !about("boss", "unique", "aspect", "rune")) { const k = iaBosses(who); out.push(/\b(faci(l|is)|dificil|dificeis)\b/.test(KNOW.words(question).join(" ")) ? { ...k, say: ["Não tenho a dificuldade de cada chefe. Pelo que falta na sua build:", ...(k.say || k.l)] } : k); }
   if (T.has("obol")) out.push(iaObol(who));
   if (T.has("sell") && !item) out.push(iaBag(who));

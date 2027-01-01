@@ -32,8 +32,8 @@
       if (!same(a, b)) { out.push(`${at}${short(b)} no lugar de ${short(a)}`); continue; }
       // O mesmo item: o que já estava marcado continua
       b.own = a.own; const done = a.affixes.filter((x) => x.ok); for (const x of b.affixes) { const i = done.findIndex((y) => sameAffix(x, y)); if (i >= 0) { x.ok = true; done.splice(i, 1); } }
-      const inn = minus(b.affixes, a.affixes, sameAffix), gone = minus(a.affixes, b.affixes, sameAffix), eq = (x, y) => C.fold(x) === C.fold(y), si = minus(b.sockets, a.sockets, eq), so = minus(a.sockets, b.sockets, eq);
-      const l = [inn.length && "entra " + list(inn), gone.length && "sai " + list(gone), si.length && "engaste novo: " + si.join(", "), so.length && "sai do engaste: " + so.join(", ")].filter(Boolean);
+      const inn = minus(b.affixes, a.affixes, sameAffix), gone = minus(a.affixes, b.affixes, sameAffix), eq = (x, y) => C.fold(x) === C.fold(y), si = minus(b.sockets, a.sockets, eq), so = minus(a.sockets, b.sockets, eq), pi = minus([...(b.plus || []), ...(b.more || [])], [...(a.plus || []), ...(a.more || [])], eq);
+      const l = [inn.length && "entra " + list(inn), gone.length && "sai " + list(gone), pi.length && "da temporada: " + pi.join(", "), si.length && "engaste novo: " + si.join(", "), so.length && "sai do engaste: " + so.join(", ")].filter(Boolean);
       if (l.length) out.push(`${at}${short(b)}, ${l.join("; ")}`);
     }
   }
@@ -60,7 +60,7 @@
   }
   // Compara o conteúdo, não a ordem em que os campos foram gravados
   const flat = (x) => JSON.stringify(x ?? null, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)), differ = (a, b) => flat(a) !== flat(b);
-  const strip = (b) => flat({ ...b, id: 0, got: 0, updated: 0, active: 0, variants: b.variants.map((v) => ({ ...v, id: 0 })) });
+  const strip = (b) => flat({ ...b, id: 0, got: 0, updated: 0, active: 0, odd: 0, variants: b.variants.map((v) => ({ ...v, id: 0 })) });
   // old: a build salva; fresh: a que acabou de vir do site. Não mexe em nenhuma das duas
   function merge(old, fresh) {
     old = structuredClone(old); fresh = structuredClone(fresh);

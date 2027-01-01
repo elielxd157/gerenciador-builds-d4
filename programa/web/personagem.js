@@ -2,6 +2,7 @@
 // Funciona com o jogo em português ou inglês. Puro: roda no navegador e no Node.
 (function (root) {
   "use strict";
+  const CONJ = typeof module !== "undefined" && module.exports ? require("./conjuntos.js") : root.CONJ;
   const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const letters = (s) => fold(s).replace(/['’`´]/g, "").replace(/[^a-z]+/g, " ").trim();
   // Tira intervalos "[8 - 10]", diferenças "(+3)", avisos "(só Necromante)" e números
@@ -148,6 +149,8 @@
     [...(me.inbox || []), ...(me.bag || [])].forEach(fix);
     if (fix(me.gear?.amulet)) { (me.bag ||= []).push(me.gear.amulet); delete me.gear.amulet; }
     for (const it of [...(me.inbox || []), ...(me.bag || []), ...Object.values(me.gear || {})]) {
+      // "+1 na contagem do conjunto" que entrou como afixo
+      const count = it.affixes.filter((a) => CONJ.isCount(a.t)); if (count.length) { it.affixes = it.affixes.filter((a) => !count.includes(a)); if (!it.plus) { const l = count.filter((a) => CONJ.line(a.t)).map((a) => CONJ.tidy(a.t)); if (l.length) it.plus = l; } n++; }
       if (it.iconed || !(it.power > 0 && it.power < GREATER_FROM) || !it.affixes.some((a) => a.ga)) continue;
       // Armadura da própria peça que entrou como afixo, e "maior" em item que não pode ter
       const [a] = it.affixes; if (a.ga && !it.base && OWN.test(it.cat) && OWN_LINE.test(keyOf(a.t)) && !/%/.test(a.t)) { it.base = a.t.replace(/^\+/, ""); it.affixes.shift(); }
@@ -167,15 +170,18 @@
     old.iconed = true; return JSON.stringify(old) !== was;
   }
   // A mesma peça lida melhor: a qualidade, a têmpera que é maior e o bônus de conjunto que tinha entrado como afixo
+  const fuller = (old, it) => !!old.orig && !!it.orig && letters(it.orig).endsWith(" " + letters(old.orig)) && old.name === it.name; // o nome inteiro
   function finer(old, it) {
     if (!it.iconed) return false;
+    if (fuller(old, it) || (it.set && it.set !== old.set)) return true;
     const kind = (a) => [a.k, !!a.ga, !!a.cap].join(), left = [...it.affixes];
     return (!!it.q && it.q !== old.q) || (!!it.plus && JSON.stringify(it.plus) !== JSON.stringify(old.plus)) || (!!old.iconed && old.affixes.some((a) => { const i = left.findIndex((x) => x.t === a.t); return i >= 0 && kind(left.splice(i, 1)[0]) !== kind(a); }));
   }
   function refine(old, it) {
     if (!finer(old, it)) return false;
+    if (fuller(old, it)) old.orig = it.orig; if (it.set) old.set = it.set;
     if (it.q) { old.q = it.q; if (it.qmax) old.qmax = it.qmax; }
-    if (it.plus) { old.plus = [...it.plus]; old.affixes = old.affixes.filter((a) => it.affixes.some((x) => x.t === a.t) || !it.plus.some((t) => keyOf(t).endsWith(keyOf(a.t)))); }
+    if (it.plus) { old.plus = [...it.plus]; old.affixes = old.affixes.filter((a) => it.affixes.some((x) => x.t === a.t) || !CONJ.isCount(a.t) && !it.plus.some((t) => keyOf(t).endsWith(keyOf(a.t)))); }
     const left = [...it.affixes];
     for (const a of old.affixes) { const i = left.findIndex((x) => x.t === a.t); if (i < 0) continue; const [x] = left.splice(i, 1); a.k = x.k; a.ga = x.ga; if (x.cap) a.cap = true; else delete a.cap; if (x.r) a.r = [...x.r]; else if (!rollAt(a, old.q)) delete a.r; }
     return true;
@@ -197,6 +203,7 @@
     if (best.q !== other.q) { delete best.q; delete best.qmax; for (const a of best.affixes) { delete a.cap; if (!rollAt(a, 0)) delete a.r; } }
     else best.affixes.forEach((a, i) => { if (a.cap && !other.affixes[i]?.cap) delete a.cap; });
     if (JSON.stringify(best.plus) !== JSON.stringify(other.plus)) delete best.plus;
+    if (best.set !== other.set) delete best.set;
     return best;
   }
   // Leitura nova sem os ícones: fica o que já se sabia de cada linha
@@ -207,6 +214,7 @@
     if (it.iconed || !old) return it;
     for (const a of it.affixes) { const o = old.affixes.find((x) => x.t === a.t); if (o) { a.k = o.k; a.ga = o.ga; if (o.cap) a.cap = true; } }
     if (!it.plus && old.plus) it.plus = [...old.plus];
+    if (!it.set && old.set) it.set = old.set;
     if (!it.base && old.base) it.base = old.base;
     return it;
   }
@@ -223,7 +231,7 @@
   const wornBand = (l) => { const w = fold(l).match(/[a-z]{3,}/g) || [], i = w.findIndex((x) => /^[a-z]?quip(ped|ado|ada)$/.test(x)); return i >= 0 && w.every((x, n) => n === i || (x.length < 4 && !/ada$/.test(w[i]))); };
   const isHeader = (l) => HEADER.test(letters(words(l).join(" ")));
   // Tira o que sobra dos ícones no começo da linha: "€ * +28,7%", "& x Impresso:"
-  const noIcon = (l) => l.replace(/^\W*\d{1,2}\s+(?=[+x]?\d)/, "").replace(/^[^+\[]{0,6}(?=\+\s?\d)/, "").replace(/^[^\p{L}\p{N}+\[(]+(?:\p{L}\s+(?=[\p{Lu}\d+\[]))?/u, "");
+  const noIcon = (l) => l.replace(/^\W*\d{1,2}[:;.]?\s+(?=[+x]?\d)/, "").replace(/^[^+\[]{0,6}(?=\+\s?\d)/, "").replace(/^(?:(?!\p{L}{3}).){1,14}?(?=x\d[\d.,]*\s?%)/u, "").replace(/^[^\p{L}\p{N}+\[(]+(?:\p{L}\s+(?=[\p{Lu}\d+\[]))?/u, "");
   const FREE = /^(\+\s?\d|[^:+]{3,40}:\.?\s*\+\s?\d)/;
 
   function toNumber(x) {
@@ -314,9 +322,12 @@
   // Mão secundária: o arquivo do jogo não diz de que lado ela conta, então vale qualquer um
   const canSocket = (c) => !/^(gloves|boots|charm|seal)$/.test(c); // luvas, botas e Talismã não têm engaste
   const sideOf = (c) => (/^(weapon|ranged)/.test(c) ? 0 : /^(amulet|ring)/.test(c) ? 2 : /^(helm|chest|pants)/.test(c) ? 1 : -1);
+  // O jogo escreve "resistência a Fogo" e "dano do tipo Fogo"; os arquivos dele, "a dano ígneo" e "dano ígneo"
+  const KINDS = { fogo: "igneo", gelo: "gelido", eletricidade: "eletrico", veneno: "venenoso", sombra: "sombrio", sombras: "sombrio" };
+  const asFile = (t) => t.replace(/\b(resistencia a|dano do tipo) (fogo|gelo|eletricidade|veneno|sombras?)\b/g, (_, a, b) => (a === "dano do tipo" ? "dano " : a + " dano ") + KINDS[b]);
   function gemOf(text, c, ix, any) {
     const m = /^.{0,7}?(\d[\d.,]*)\s?(%?)\s*(\p{L}[^\d[\]#]{4,})$/u.exec(plain(text)); if (!m || !ix.gems.length) return null;
-    const g = grams(letters(m[3])), side = sideOf(c), v = toNumber(m[1]); let best = null, next = 0;
+    const g = grams(asFile(letters(m[3]))), side = sideOf(c), v = toNumber(m[1]); let best = null, next = 0;
     for (const x of ix.gems) {
       if (x.pct !== !!m[2] || (side >= 0 && x.n !== side)) continue;
       const s = dice(g, x.g); if (!best || s > best.s) { if (best && best.x.gem !== x.gem) next = best.s; best = { x, s }; } else if (best.x.gem !== x.gem) next = Math.max(next, s);
@@ -400,6 +411,8 @@
     const lines = input.map((l) => String(l).replace(/\u00a0/g, " ").replace(/\[(FAVORITED ITEM|MARKED AS JUNK)\]\.?\s*/gi, "").replace(/\s+/g, " ").trim()).map((l) => { const m = markOf(l), t = noIcon(plain(l)); return t && m ? MARKS[m] + (l.includes(HOT) ? HOT : "") + t : t; }).filter(Boolean);
     // Intervalo quebrado em duas linhas: "[46.0 -" / "57.5]%". A sobra volta para a linha de cima, senão vira o valor do próximo afixo. O ícone da gema pode ser lido como "(4)x16%", e o da runa como "3) Mot".
     for (let i = lines.length - 1; i > 0; i--) if ((/^\W*\d[\d.,\s]*[\])}|]/.test(lines[i]) && !/^\W*\d+[\])}|]\s*[+x×]?\s?\d/i.test(lines[i]) && !/^\W*\d\)\s+\p{Lu}[^[]*$/u.test(lines[i])) || (/^\W*\d[\d.,\s]*\W*$/.test(lines[i]) && /[-–—]\W*$/.test(lines[i - 1]))) lines[i - 1] += (/[[{|]\s*\d[\d.,]*$/.test(lines[i - 1]) ? " - " : " ") + lines.splice(i, 1)[0];
+    // "[3,5" em cima e "- 5,0%" embaixo: o colchete do fim se perdeu
+    for (let i = lines.length - 1; i > 0; i--) if (/^\W*\d[\d.,]*\s*%?$/.test(lines[i]) && /\[\s*\d[\d.,]*$/.test(lines[i - 1])) lines[i - 1] += " - " + lines.splice(i, 1)[0].replace(/^[^\d]+/, "").replace(/\s*%?$/, "]%");
     const pw = lines.findIndex((l) => POWER.test(fold(l)) && /\d/.test(l));
     if (pw < 1) return null;
     // Nome: linhas em maiúsculas logo acima do tipo
@@ -418,18 +431,29 @@
     const full = " " + letters(orig) + " ", named = (x) => [x.p, x.e].some((n) => letters(n) && full.includes(" " + letters(n) + " "));
     const affixes = [], ranged = [], marks = [], spots = [], iconed = lines.slice(pw + 1).some(markOf);
     const plugs = canSocket(c) && ix.gems.length > 0;
-    let powerHit = null, i = pw + 1, base = "", said = "", tail = 0; const plus = [], hot = [];
+    let powerHit = null, i = pw + 1, base = "", said = "", tail = 0, set = null; const plus = [], hot = [], setPiece = c === "charm" || rarity === "set";
     while (i < lines.length) {
       const mark = markOf(lines[i]), k0 = letters(lines[i]);
       if (STOP.test(k0) || BUTTON.test(k0)) break;
       // Riscos e enfeites lidos como números soltos: "— 4", "—— +46"
       if (BASE.test(k0) || /^[+x]?\s?\d[\d.,]*%?$/.test(plain(lines[i])) || /^\W*\[/.test(lines[i]) || (!mark && !/[\p{L}+%]/u.test(lines[i]))) { i++; continue; }
+      // Amuleto de um conjunto do Talismã: o nome do conjunto fecha os afixos, e embaixo vêm os bônus dele
+      if (setPiece && !mark && !/:\s*\S|^\W*\+/.test(plain(lines[i]))) {
+        const t = (n) => lines.slice(i, i + n).map((l) => plain(l).replace(/\([^)]*\)?|\d+\s*\/\s*\d+/g, " ")).join(" "); set = CONJ.byName(t(1)) || (lines[i + 1] && CONJ.byName(t(2)));
+        if (set) break;
+      }
+      // Item horádrico: "+1 na contagem do conjunto" e, na linha de baixo, o nome do conjunto
+      if (CONJ.isCount(plain(lines[i]))) {
+        let t = plain(lines[i++]);
+        for (let n = 0; n < 2 && i < lines.length && !CONJ.line(t) && !markOf(lines[i]) && !STOP.test(letters(lines[i])) && !BUTTON.test(letters(lines[i])); n++) t += " " + plain(lines[i++]);
+        plus.push(CONJ.tidy(t)); tail = i; continue;
+      }
       // Junta até 4 linhas, porque no print o texto quebra; um ícone novo começa outro afixo
       const own = !/^(seal|charm)$/.test(c) && (mark || !iconed) && plain(lines[i]).match(SETLINE);
       if (own && (own[0].length < plain(lines[i]).length || ((mark ? /^\W{0,2}\d/ : /^\W?\+\s?\d/).test(lines[i + 1] || "") && !markOf(lines[i + 1])))) {
         let t = plain(lines[i++]);
         for (let n = 0; n < 4 && i < lines.length && !markOf(lines[i]) && !STOP.test(letters(lines[i])) && !BUTTON.test(letters(lines[i])) && (t.endsWith(":") || (!/\.$/.test(t) && !/^[+x]?\d/.test(lines[i]))); n++) t += " " + plain(lines[i++]);
-        plus.push(t.replace(/\s*\+?\[[^\]]*\]?%?/g, "").trim()); tail = i; continue;
+        plus.push(CONJ.tidy(t.replace(/\s*\+?\[[^\]]*\]?%?/g, "").trim())); tail = i; continue;
       }
       let hit = null, len = 1, raw = "";
       for (let n = 1, t = ""; n <= 4 && i + n <= lines.length; n++) {
@@ -508,7 +532,7 @@
     if (c === "amulet" && /amuleto/.test(type) && (rarity === "set" || (known && !known.i.some((x) => /^(?!Talisman).*Amulet/.test(x))))) c = "charm";
     const found = known || asp, nums = found && said && powerHit.x.x === found && found.d.includes("#") ? powerNums(found, said) : null, out = {
       name: known ? known.p : asp ? "Aspecto: " + asp.p : orig, en: found ? found.e : "", orig, type: kind.type || cleanType(typeText), ...(kind.junk + wrong > 0 && { junk: kind.junk + wrong }), cat: c, rarity, power,
-      desc: found ? found.d : "", affixes, sockets: sockets || [], ...(sockets && { socks: true }), own: false, ...(base && { base }), ...(iconed && { iconed: true }), ...(nums?.some((n) => n !== null) && { pw: nums }), ...(nums?.some((n, i) => n === 0 && !found.n?.[i]) && { pv: powerNums(found, said, true) }), ...quality, ...(plus.length && { plus }),
+      desc: found ? found.d : "", affixes, sockets: sockets || [], ...(sockets && { socks: true }), own: false, ...(base && { base }), ...(iconed && { iconed: true }), ...(nums?.some((n) => n !== null) && { pw: nums }), ...(nums?.some((n, i) => n === 0 && !found.n?.[i]) && { pv: powerNums(found, said, true) }), ...quality, ...(plus.length && { plus }), ...(set && { set: set.p }),
     };
     if (twin(out) && out.cat === "amulet") { const w = whichAmulet(out, ix); if (w) out.cat = w; else out.unsure = true; }
     return out;
@@ -564,8 +588,8 @@
   const lone = (t) => { const s = signs(t), n = cleanLine(t).match(/\d[\d.,]*/); return s.length !== 1 || /#/.test(t) ? "" : s === "n" && toNumber(n[0]) < 1 ? "%" : s; };
   const same = (a, b) => ((!!a.en && !!b.en && keyOf(a.en) === keyOf(b.en)) || keyOf(a.t) === keyOf(b.t)) && (!lone(a.t) || !lone(b.t) || lone(a.t) === lone(b.t));
   const sameName = (a, b) => (!!a.en && !!b.en && letters(a.en) === letters(b.en)) || letters(a.name) === letters(b.name);
-  // O que a build pede em uma peça, separado como no jogo. Uma peça comporta 4 afixos (os únicos têm os seus, fixos);
-  // quando a build lista mais que isso, são opções: need diz quantas bastam. A têmpera é feita no Ferreiro.
+  // O que a build pede em uma peça, separado como no jogo. Uma peça comporta 4 afixos, e é isso que a build guarda
+  // (main4 em importar.js). Se a pessoa escreveu mais à mão, need diz quantos bastam. A têmpera é feita no Ferreiro.
   const MAX_AFFIXES = 4;
   function parts(want) {
     const of = (k) => want.affixes.filter((a) => (a.k || "e") === k), affixes = of("e");
@@ -587,8 +611,10 @@
     // O atributo da própria peça não conta: ele vem com o tipo do item
     const { need, affixes, temper } = parts(want), got = (k) => rows.filter((r) => r.mine && (r.want.k || "e") === k).length;
     const short = Math.max(0, need - got("e")), hits = need - short + got("t"), all = need + temper.length;
+    // Afixo que o guia lista depois dos 4 principais: não conta como pedido, mas também não é qualquer um
+    const spare = [...(want.spare || [])], also = left.filter((m) => { const n = tempered(m) ? -1 : spare.findIndex((w) => same(m, w)); return n >= 0 && spare.splice(n, 1); });
     // O único ou aspecto certo vale mais que afixos; um único errado não serve de base.
-    return { rows, name, special, hits, all, short, choice: affixes.length > need, extra: left, score: hits + (name ? 3 : 0) };
+    return { rows, name, special, hits, all, short, choice: affixes.length > need, extra: left, also, score: hits + (name ? 3 : 0) };
   }
   // Anéis, armas e amuletos do Talismã podem estar em outra ordem: casa cada um com o melhor pedido.
   function align(gear, want) {
@@ -606,7 +632,7 @@
   // Para cada item guardado: em que espaço da build ele supera o equipado?
   const WAYS = { down: 0, same: 1, other: 2, mixed: 3, up: 4 };
   function suggestions(item, gear, want) {
-    return slotsOf(item.cat).filter((s) => want[s]).map((s) => { const now = compare(gear[s], want[s]), then = compare(item, want[s]); return { slot: s, now, then, by: versus(gear[s], now, item, then) }; })
+    return slotsOf(item.cat).filter((s) => want[s]).map((s) => { const now = compare(gear[s], want[s]), then = compare(item, want[s]), by = versus(gear[s], now, item, then), off = by.way === "up" && CONJ.lost(gear[s], item, gear, s, want); return { slot: s, now, then, by: off ? { ...by, way: "other", off } : by }; })
       .sort((a, b) => (b.then.score - b.now.score) - (a.then.score - a.now.score) || WAYS[b.by.way] - WAYS[a.by.way]);
   }
   // O item novo contra o que está em uso. Com o mesmo tanto de afixos da build, quem decide são os números:
@@ -614,6 +640,9 @@
   // other: os afixos são outros, ou os números não dão para comparar
   function versus(worn, now, item, then) {
     const out = { way: "same", ups: [], downs: [] };
+    const spare = (c) => c.score + Math.min(c.short, c.also.length);
+    // Com menos dos 4 principais, mas o mesmo tanto contando as outras opções do guia: quem decide é a pessoa
+    if (worn && then.score < now.score && then.name === now.name && spare(then) >= spare(now)) return { ...out, way: "other" };
     if (!worn || then.score !== now.score) return { ...out, way: then.score > now.score ? "up" : then.score < now.score ? "down" : "same" };
     if (then.name !== now.name) return { ...out, way: "other" };
     let odd = false; const clean = uneven(item, worn);
@@ -663,7 +692,7 @@
   // Passos em ordem: trocar pelo que já tem, ajustar na cidade, procurar no jogo.
   function plan(gear, bag, want, byRolls = true) {
     const mine = align(gear, want), steps = [], swapped = new Set();
-    const swaps = bag.flatMap((it) => suggestions(it, mine, want).map((x) => ({ it, ...x, gain: x.then.score - x.now.score || (byRolls && mine[x.slot] && x.by.way === "up" ? 0.1 * x.by.ups.length : 0) }))).filter((x) => x.gain > 0).sort((a, b) => b.gain - a.gain);
+    const swaps = bag.flatMap((it) => suggestions(it, mine, want).map((x) => ({ it, ...x, gain: x.then.score - x.now.score || (byRolls && mine[x.slot] && x.by.way === "up" ? 0.1 * x.by.ups.length : 0) }))).filter((x) => x.gain > 0 && !x.by.off).sort((a, b) => b.gain - a.gain);
     const used = new Set();
     for (const x of swaps) if (!used.has(x.it) && !swapped.has(x.slot)) { used.add(x.it); swapped.add(x.slot); steps.push({ kind: "swap", slot: x.slot, item: x.it, old: mine[x.slot], now: x.now, then: x.then, by: x.by, rank: 100 + x.gain }); }
     for (const [slot, w] of Object.entries(want)) {
@@ -677,7 +706,7 @@
       // Vale investir na peça só se ela já for boa
       if (isUnique(it) || (need && short > Math.max(1, Math.floor(need / 2)))) { steps.push({ kind: "better", slot, want: w, item: it, miss: base, short, rank: 30 + short }); continue; }
       if (c.special && !c.name) steps.push({ kind: "imprint", slot, want: w, item: it, rank: 80 });
-      const swapOut = c.extra.find((a) => !a.ga && a.k === "e");
+      const swapOut = c.extra.find((a) => !a.ga && a.k === "e" && !c.also.includes(a)) || c.extra.find((a) => !a.ga && a.k === "e");
       if (short === 1 && swapOut) steps.push({ kind: "enchant", slot, want: w, item: it, miss: base[0], out: swapOut, rank: 70 });
       else if (short) steps.push({ kind: "better", slot, want: w, item: it, miss: base, short, rank: 25 + short });
       if (temper.length) steps.push({ kind: "temper", slot, want: w, item: it, miss: temper, rank: 60 });
@@ -729,7 +758,7 @@
         if (/^(mixed|other)$/.test(x.by.way) || finerBones(it, mine, w, x)) best = "look";
       }
     }
-    return best;
+    return best || (CONJ.wantedBy(it, [gear, ...wants]) ? "look" : "");
   }
   const useful = (it, gear, wants) => helps(it, gear, wants) === "up";
 
@@ -741,7 +770,8 @@
     if (s && mine[s.slot] && s.by.way === "up") return { kind: "better", ...base };
     if (s && !mine[s.slot] && s.then.score > 0) return { kind: "first", ...base };
     const o = others.find((x) => useful(it, gear, [x.gear])); if (o) return { kind: "other", ...base, build: o.name };
-    if (s && /^(mixed|other)$/.test(s.by.way)) return { kind: "look", why: s.by.way === "mixed" ? "rolls" : s.by.dark ? "aspect" : "swap", ...(s.by.dark && { unread: mine[s.slot].pw ? "item" : "worn", uniq: isUnique(it) }), ...base };
+    if (s && /^(mixed|other)$/.test(s.by.way)) return { kind: "look", why: s.by.off ? "off" : s.by.way === "mixed" ? "rolls" : s.by.dark ? "aspect" : "swap", ...(s.by.dark && { unread: mine[s.slot].pw ? "item" : "worn", uniq: isUnique(it) }), ...base };
+    const hora = CONJ.wantedBy(it, [want, mine, ...others.map((x) => x.gear)]); if (hora) return { kind: "look", why: "set", ...hora, ...base };
     const born = s && finerBones(it, mine, want, s); if (born) return { kind: "look", why: "base", ...base, ...born };
     // Raro demais, ou mais forte que o que está em uso: quem decide é a pessoa
     const worn = slots.map((k) => gear[k]).filter(Boolean).sort((a, b) => a.power - b.power)[0];

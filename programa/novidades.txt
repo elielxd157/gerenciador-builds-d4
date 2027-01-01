@@ -1,4 +1,4 @@
-Peças maximizadas: a qualidade é lida, e cada afixo mostra quanto foi sorteado de verdade.
-O conselho compara as peças sem contar a qualidade. Uma peça solta melhor que a sua não vira mais "pode vender".
-Únicos de fundo roxo, como a Coroa de Lúcion, agora são lidos até o fim, com o poder e as runas.
-Têmpera maior e bônus de conjunto não entram mais como afixos da peça.
+Cada peça da build mostra só os 4 afixos principais. Os outros que o guia aceita não contam mais como falta.
+Itens horádricos da temporada: o programa lê a linha do conjunto, como "+1 na contagem do conjunto Caminho Tríplice de Tal Rasha".
+Novo quadro Conjuntos do Talismã, na build e em Equipado: quantas peças você tem, quais bônus estão ligados e quanto falta.
+Aviso quando trocar uma peça desliga um bônus de conjunto.

@@ -13,7 +13,7 @@ const screenName = () => guidesOn ? "Guias do Maxroll" : eventsOn ? "Eventos" : 
 const noNames = (t) => chars.reduce((s, c) => (c.name.length > 2 ? s.replaceAll(c.name, "…") : s), t);
 function faultText({ sistema, erros }, where) {
   const l = [...erros, ...FAULTS].slice(-8);
-  return noNames([`Versão ${upd?.version || "?"}, ${sistema}`, `Tela: ${where}`, `Acompanhando o jogo: ${watching ? "sim" : "não"}`, `Janela ${innerWidth}x${innerHeight}, escala ${Math.round(devicePixelRatio * 100)}%`, l.length ? "Últimos erros:" : "Nenhum erro anotado.", ...l].join("\n"));
+  return noNames([`Versão ${upd?.version || "?"}, ${sistema}`, `Tela: ${where}`, `Acompanhando o jogo: ${watching ? "sim" : "não"}`, ...[...new Set(builds.flatMap((b) => b.odd || []))].slice(0, 8).map((x) => `Campo do guia que não conheço: ${x}`), `Janela ${innerWidth}x${innerHeight}, escala ${Math.round(devicePixelRatio * 100)}%`, l.length ? "Últimos erros:" : "Nenhum erro anotado.", ...l].join("\n"));
 }
 async function reportDialog() {
   const where = screenName(); let info; try { info = faultText(await (await call("/api/report")).json(), where); } catch (e) { return toast(e.message); }
