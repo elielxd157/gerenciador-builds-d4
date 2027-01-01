@@ -212,7 +212,7 @@ const tempTag = (a) => a.k === "t" && h("span", { className: "tmp" }, a.ga ? " t
 const baseLine = (it) => [it.q > 0 && h("p", { className: "base qual1" }, `Qualidade ${it.q} (`, gmark(["cap", "Qualidade"], 16), `+${it.q})`), it.base && h("p", { className: "base" }, it.base)];
 // Efeito horádrico ou bônus de um conjunto do Talismã que a peça traz: fica à parte, porque não é afixo
 const plusLines = (it) => (it.plus || []).map((t) => h("li", { className: "plus" }, gmark(["power", plusName(it, t)]), h("span", {}, horaText(t), h("small", {}, `${plusName(it, t)}: não ocupa lugar de afixo`, lineState(it, t)))));
-const affixList = (it) => [baseLine(it), it.affixes.length > 0 && h("ul", { className: "afs" }, it.affixes.map((a) => h("li", {}, gmark(markKind(a)), h("span", {}, a.t), h("span", { className: "tags" }, rollTag(a, it), tempTag(a)))), plusLines(it))];
+const affixList = (it) => [baseLine(it), it.affixes.length > 0 && h("ul", { className: "afs" }, it.affixes.map((a) => h("li", {}, gmark(markKind(a)), h("span", {}, affixText(a, it)), h("span", { className: "tags" }, rollTag(a, it), tempTag(a)))), plusLines(it))];
 // O que a peça em uso tem de verdade, na ordem do jogo, e o que disso serve para a build
 // O que o aspecto faz. Dois aspectos podem ter o mesmo nome em português: o texto ou o nome em inglês desempata
 function aspectOf(g) {
@@ -234,13 +234,13 @@ function ownLines(it, c, w) {
     // A build quer o mesmo texto do outro jeito: na têmpera em vez de afixo, ou o contrário
     const other = c && !r && w.affixes.some((x) => (x.k === "t") !== (a.k === "t") && x.k !== "i" && CHAR.same(x, a));
     const note = !c ? "" : r ? (r.want.ga && !a.ga ? "Serve para a build, mas ela pede maior" : "Serve para a build") : other ? (a.k === "t" ? "A build pede este como afixo, não como têmpera" : "A build pede este na têmpera, feita no Ferreiro") : c.also.includes(a) ? "O guia também aceita, mas não é um dos 4 principais" : "Fora da build";
-    return h("li", { className: r ? "good" : "" }, gmark(markKind(a)), h("span", {}, a.t, rollTag(a, it), tempTag(a), note && h("small", {}, (r ? "✓ " : "") + note)));
+    return h("li", { className: r ? "good" : "" }, gmark(markKind(a)), h("span", {}, affixText(a, it), rollTag(a, it), tempTag(a), note && h("small", {}, (r ? "✓ " : "") + note)));
   }), plusLines(it), power);
 }
 // O que a build pede nesta peça e ainda falta
 function lackLines(it, c, w, slot) {
   const p = CHAR.parts(w), miss = (k) => c.rows.filter((r) => !r.mine && (r.want.k || "e") === k).map((r) => r.want), e = c.short ? miss("e") : [], t = miss("t"), b = miss("i");
-  const group = (icon, name, more, list) => list.length > 0 && [h("li", { className: "sect" }, h("b", {}, icon + " " + name), more && h("span", { className: "small dim" }, " ", more)), list.map((a) => h("li", { className: "miss" }, h("i", {}, "–"), h("span", {}, a.ga && gmark(markKind(a), 16), a.t)))];
+  const group = (icon, name, more, list) => list.length > 0 && [h("li", { className: "sect" }, h("b", {}, icon + " " + name), more && h("span", { className: "small dim" }, " ", more)), list.map((a) => h("li", { className: "miss" }, h("i", {}, "–"), h("span", {}, a.ga && gmark(markKind(a), 16), affixText(a))))];
   const power = c.special && !c.name;
   // O atributo que já vem com o tipo da peça não conta como falta: só informa
   const born = b.length > 0 && h("p", { className: "small dim" }, "Na build, esta peça também vem com: " + b.map((a) => a.t).join("; ") + ".");

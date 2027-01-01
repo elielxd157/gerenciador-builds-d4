@@ -391,4 +391,5 @@ h3.sec{display:flex;align-items:center;gap:14px}h3.sec::after{content:"";flex:1;
 .gm-starcap .a{fill:#2a0f22;stroke:#140610;stroke-width:3.500}.gm-starcap .b{fill:#f3a5b4;stroke:#c8607f;stroke-width:.500}.gm-starcap .c{fill:#dca6e6;stroke:#a765b8;stroke-width:.500}.gm-starcap .d{fill:#e9dcff}.gm-starcap .e{fill:#f8a92f;stroke:#3a1408;stroke-width:1.300}
 .gm-affix .a{fill:#aaa59d;stroke:#1a1715;stroke-width:.600}.gm-reroll .a{fill:none;stroke:#86b4cf;stroke-width:2.700}.gm-reroll .b{fill:#86b4cf}.gm-cap .a{fill:#cbc6ff;stroke:#16122e;stroke-width:.500}
 .gm-power .a{fill:#cf942f;stroke:#2a1a06;stroke-width:.700}.gm-unique .a{fill:#cdb7a8}.gm-temper .a{fill:#e9e4da}.gm-own .a{fill:#8d887d}
+.n-cap,.n-qual{font-weight:inherit}.n-cap{color:#ffb020}.n-qual{color:#b5b3ff}.item li.ok .n-cap{color:#b98a3c}
 .gstars{white-space:nowrap;margin-left:8px}.gstars .gm{margin-right:3px;vertical-align:-4px}.qual1 .gm{margin:0 4px 0 1px}

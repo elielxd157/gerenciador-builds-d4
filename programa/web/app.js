@@ -186,7 +186,7 @@ function itemCard(v, s) {
         h("h3", { className: "r-" + g.rarity }, g.name, nameStars(g)), enName(g.name, g.en))),
     h("ul", {}, affixGroups(g, (a) => h("li", { className: a.ok ? "ok" : "" }, h("label", {},
       h("input", { type: "checkbox", checked: a.ok, onchange: (e) => { a.ok = e.target.checked; e.target.closest("li").className = a.ok ? "ok" : ""; save(); } }),
-      h("span", {}, a.ga && gmark(markKind(a)), a.t, enName(a.t, a.en)))))),
+      h("span", {}, a.ga && gmark(markKind(a)), affixText(a), enName(a.t, a.en)))))),
     sockLines(null, g, s, false),
     h("p", { className: "power" }, powerText(g, s)),
     h("div", { className: "end" }, h("label", { className: "own-l" }, h("input", { type: "checkbox", checked: g.own, onchange: (e) => { g.own = e.target.checked; save(); draw(); } }), "Tenho este item"), h("button", { className: "quiet small", onclick: () => itemDialog(v, s) }, "Editar")));

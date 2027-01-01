@@ -22,3 +22,11 @@ const markKind = (a) => (a.k === "t" ? (a.ga ? ["star", "Têmpera maior"] : ["te
 const gmark = ([kind, label], size = 18) => h("i", { className: "gm gm-" + kind, role: "img", "aria-label": label, title: label }, svg("svg", { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true" }, GMARK[kind].map(([d, c]) => svg("path", { d, class: c, "fill-rule": "evenodd" }))));
 // Ao lado do nome, como no jogo: uma estrela para cada afixo ou têmpera maior
 const nameStars = (g) => { const n = (g.affixes || []).filter((a) => a.ga).length; return n > 0 && h("span", { className: "gstars", role: "img", "aria-label": n === 1 ? "1 maior" : `${n} maiores`, title: n === 1 ? "1 afixo ou têmpera maior" : `${n} afixos ou têmperas maiores` }, Array.from({ length: n }, () => gmark(["star", ""], 22))); };
+// A cor do número, como no jogo: laranja no que ganhou o bônus final, lilás no que só a qualidade aumentou.
+// A build não diz onde cai o bônus final: nela, laranja é a têmpera que o guia pede maior
+const numHue = (a, it) => (it ? (a.cap ? "cap" : it.q > 0 && a.k !== "i" ? "qual" : "") : a.k === "t" && a.ga ? "cap" : "");
+// O texto do afixo com o número pintado. O sinal da frente (+ ou x) fica branco. Com mais de um número, vale o que o jogo sorteia
+function affixText(a, it) {
+  const hue = numHue(a, it), l = hue ? [...a.t.matchAll(/\d[\d.,]*%?/g)] : [], val = (m) => +m[0].replace(/%|[.,]$|\.(?=\d{3})/g, "").replace(",", "."), m = (a.r && l.find((x) => val(x) === a.r[2])) || l[0];
+  return m ? [a.t.slice(0, m.index), h("b", { className: "n-" + hue }, m[0]), a.t.slice(m.index + m[0].length)] : a.t;
+}
