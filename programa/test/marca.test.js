@@ -30,3 +30,32 @@ test("item salvo errado é corrigido, e a releitura ensina o que faltava", () =>
   assert.ok(C.learn(old, now)); assert.deepEqual(short(old), ["t +8% de velocidade de movimento"]); assert.ok(!C.learn(old, now));
   const again = read("Botas Lendárias", 800, "58 de Armadura", "+8% de velocidade de movimento [8 - 10]%"); C.carry(old, again); assert.equal(again.affixes[0].k, "t", "leitura sem ícone não apaga a têmpera");
 });
+test("ícones: encantado, bônus final e poder têm sinal próprio", () => {
+  const want = { reroll: "r", masterworking: "m", greater_master: "s", rune_ritual: "p" };
+  for (const [d, n, z] of JSON.parse(fs.readFileSync(path.join(__dirname, "icones.json"), "utf8"))) {
+    const q = zlib.inflateSync(Buffer.from(z, "base64")), data = new Uint8ClampedArray(48 * 52 * 4); for (let i = 0; i < 48 * 52; i++) for (let j = 0; j < 3; j++) data[i * 4 + j] = q[i * 3 + j];
+    const got = M.of({ width: 48, height: 52, data }); if (want[n]) assert.equal(got, want[n], `${d} ${n}`); else assert.ok(!"rmsp".includes(got), `${d} ${n}: ${got}`);
+  }
+});
+const GLOVES = (x = []) => ["Qualidade 25 (*: +25)", "1.001 de Armadura", "◆ x24% de multiplicador de todo o dano", "[12 - 20]%", "◆ +9,8% de chance de acerto crítico [6,5", "- 8,5]%", "◆ x21% de multiplicador de dano de", "vulnerabilidade [16 - 28]%", "↻ x61% de multiplicador de dano de", "acerto crítico [26 - 50]%", "★✹ +100% de dano de acerto crítico", ...x,
+  "✦ Golpe de Sorte: Até 37% [30 - 45]% de", "chance de executar inimigos."], parse = (x) => C.parseItem(["MANOPLAS DA RUINA DE", "EXORCISMO", "Luvas Lendárias Ancestrais", "Poder do item: 900", ...GLOVES(x), "Nível necessário: 70"], ix);
+test("o poder da peça não vira afixo, e a têmpera maior e o encantado são reconhecidos", () => {
+  const it = parse(["✦ Caminho Tríplice de Tal Rasha:", "+10 [3 - 10] de mana quando uma", "habilidade de Maestria é ativada."]);
+  assert.deepEqual(it.affixes.map((a) => [a.k, a.ga, !!a.re, !!a.cap]), [["e", false, false, false], ["e", false, false, false], ["e", false, false, false], ["e", false, true, false], ["t", true, false, true]]);
+  assert.equal(it.orig, "MANOPLAS DA RUÍNA DE EXORCISMO"); assert.equal(it.name, "Aspecto: de Exorcismo"); assert.equal(it.type, "Luvas Lendárias Ancestrais"); assert.deepEqual(it.pw, [[37, 30, 45]]); assert.equal(it.plus.length, 1);
+  // Poder que o catálogo não conhece: nem ele nem o resto do texto dele viram afixo
+  const odd = C.parseItem(["LUVAS DE TESTE", "Luvas Lendárias", "Poder do item: 800", "◆ +9,8% de chance de acerto crítico [6,5 - 8,5]%", "✦ Ao usar algo que não existe,", "+10 de Inteligência por 5 s", "Nível necessário: 70"], ix); assert.equal(odd.affixes.length, 1);
+  // O maior com o bônus final é afixo, mesmo sendo o último
+  const s = parse(["✪ x50% de multiplicador de dano de Fogo"]); assert.deepEqual([s.affixes.at(-1).k, s.affixes.at(-1).ga, s.affixes.at(-1).cap], ["e", true, true]);
+});
+test("peça guardada com o poder entre os afixos é acertada ao abrir e ao reler", () => {
+  const old = () => { const it = parse(); it.affixes.forEach((a) => { delete a.re; }); it.affixes.at(-1).k = "e"; it.affixes.push({ t: "Golpe de Sorte: Até +37% de chance de enfraquecer inimigos por # s", en: "", k: "e", ga: false, ok: false }); return it; };
+  const me = { gear: { gloves: old() }, bag: [], inbox: [] }; assert.equal(C.recast(me, ix), 1); assert.deepEqual(short(me.gear.gloves).slice(3), ["e x61% de multiplicador de dano de acerto crítico", "t* +100% de dano de acerto crítico"]); assert.equal(C.recast(me, ix), 0);
+  const g = old(); assert.ok(C.refine(g, parse())); assert.deepEqual(g.affixes, parse().affixes); assert.ok(!C.finer(g, parse()));
+  // Com quatro afixos, "Golpe de Sorte" pode ser afixo de verdade
+  const four = { ...old(), affixes: old().affixes.slice(3) }; assert.equal(C.recast({ gear: { gloves: four } }, ix), 0);
+});
+test("peça já encantada: só dá para trocar o mesmo afixo", () => {
+  const g = parse(), T = g.affixes.map((a) => a.t), want = (l) => ({ gloves: { ...g, affixes: l.map((t) => ({ t, en: "", k: "e", ga: false, ok: false })) } }), out = (l) => C.plan({ gloves: g }, [], want(l)).find((s) => s.kind === "enchant")?.out.t;
+  assert.equal(out([T[0], T[1], T[2], "225 de Inteligência"]), T[3]); assert.equal(out([T[0], T[1], T[3], "225 de Inteligência"]), undefined);
+});

@@ -48,7 +48,7 @@
     return ix;
   }
   // ---------- nomes ----------
-  const KIND_WORDS = ["Ancestral Sagrado Sagrada Sagrados Sagradas Comum Comuns Mágico Mágica Mágicos Mágicas Raro Rara Raros Raras Lendário Lendária Lendários Lendárias Único Única Únicos Únicas Mítico Mítica Míticos Míticas de Conjunto Mão Tomo Tomos Mística Cortante Perfurante Contundente",
+  const KIND_WORDS = ["Ancestral Ancestrais Sagrado Sagrada Sagrados Sagradas Comum Comuns Mágico Mágica Mágicos Mágicas Raro Rara Raros Raras Lendário Lendária Lendários Lendárias Único Única Únicos Únicas Mítico Mítica Míticos Míticas de Conjunto Mão Tomo Tomos Mística Cortante Perfurante Contundente",
     "Sacred Common Magic Rare Legendary Unique Mythic Set Hand Tome Slashing Bludgeoning Piercing Bloodied"];
   // Quantas letras separam duas palavras; passou de max, tanto faz quantas
   function far(a, b, max) {
@@ -75,7 +75,9 @@
     for (const t of name.split(/\s+/)) {
       const w = letters(t).replace(/ /g, ""); if (!w) continue;
       if (w.length < 3) { if (JOIN.test(w)) out.push(t); continue; }
-      if (ix.words.has(w) || t.split(/['’-]/).every((x) => x.length < 3 || ix.words.has(fold(x)))) { out.push(t); n++; continue; }
+      // A letra do jogo perde o acento na leitura: "RUINA" é "RUÍNA"
+      const own = ix.words.get(w); if (own) { out.push(t.length === own.length && fold(t) === t.toLowerCase() ? own.toUpperCase() : t); n++; continue; }
+      if (t.split(/['’-]/).every((x) => x.length < 3 || ix.words.has(fold(x)))) { out.push(t); n++; continue; }
       const fix = wordOf(ix.words, w); if (fix) n++; else odd++;
       out.push(fix ? fix.toUpperCase() : t);
     }
@@ -144,6 +146,8 @@
   // tab: aba do inventário aberta na tela, quando os bônus não decidem
   function settle(it, tab) { if (it?.unsure && tab) { it.cat = tab; delete it.unsure; } return it; }
   // Itens guardados antes desta regra
+  // "Golpe de Sorte: Até 37% de chance…" que entrou como afixo, mas é o começo do poder da peça
+  const powerLine = (a, g) => { const w = (t) => letters(t).split(" ").slice(0, 4), p = w(g.desc || ""); return a.k === "e" && !a.ga && p.length > 3 && w(a.t).join() === p.join(); };
   function recast(me, ix) {
     let n = 0; const fix = (it) => { if (!twin(it) || it.byHand || it.cat !== "amulet" || whichAmulet(it, ix) !== "charm") return false; it.cat = "charm"; delete it.img; return !!++n; };
     [...(me.inbox || []), ...(me.bag || [])].forEach(fix);
@@ -151,6 +155,11 @@
     for (const it of [...(me.inbox || []), ...(me.bag || []), ...Object.values(me.gear || {})]) {
       // "+1 na contagem do conjunto" que entrou como afixo
       const count = it.affixes.filter((a) => CONJ.isCount(a.t)); if (count.length) { it.affixes = it.affixes.filter((a) => !count.includes(a)); if (!it.plus) { const l = count.filter((a) => CONJ.line(a.t)).map((a) => CONJ.tidy(a.t)); if (l.length) it.plus = l; } n++; }
+      // "Luvas Lendárias Ancestral", das versões anteriores
+      if (/s Ancestral$/.test(it.type || "")) { it.type = it.type.replace(/l$/, "is"); n++; }
+      // Mais afixos do que cabem: o último é o poder da peça, e o maior antes dele é a têmpera
+      const over = () => !/^(seal|charm)$/.test(it.cat) && it.affixes.filter((a) => a.k === "e").length > MAX_AFFIXES;
+      if (over() && powerLine(it.affixes.at(-1), it)) { it.affixes.pop(); n++; if (over() && it.affixes.at(-1).ga && !it.affixes.some((a) => a.k === "t")) it.affixes.at(-1).k = "t"; }
       if (it.iconed || !(it.power > 0 && it.power < GREATER_FROM) || !it.affixes.some((a) => a.ga)) continue;
       // Armadura da própria peça que entrou como afixo, e "maior" em item que não pode ter
       const [a] = it.affixes; if (a.ga && !it.base && OWN.test(it.cat) && OWN_LINE.test(keyOf(a.t)) && !/%/.test(a.t)) { it.base = a.t.replace(/^\+/, ""); it.affixes.shift(); }
@@ -164,7 +173,7 @@
     const was = JSON.stringify(old), left = [...it.affixes];
     old.affixes = old.affixes.filter((a) => {
       const i = left.findIndex((x) => x.t === a.t); if (i < 0) return !(it.base && keyOf(a.t) === keyOf(it.base));
-      const [x] = left.splice(i, 1); a.k = x.k; a.ga = x.ga; if (x.cap) a.cap = true; else delete a.cap; return true;
+      put(a, left.splice(i, 1)[0]); return true;
     });
     if (it.base) old.base = it.base;
     old.iconed = true; return JSON.stringify(old) !== was;
@@ -174,16 +183,17 @@
   function finer(old, it) {
     if (!it.iconed) return false;
     if (fuller(old, it) || (it.set && it.set !== old.set)) return true;
-    const kind = (a) => [a.k, !!a.ga, !!a.cap].join(), left = [...it.affixes];
-    return (!!it.q && it.q !== old.q) || (!!it.plus && JSON.stringify(it.plus) !== JSON.stringify(old.plus)) || (!!old.iconed && old.affixes.some((a) => { const i = left.findIndex((x) => x.t === a.t); return i >= 0 && kind(left.splice(i, 1)[0]) !== kind(a); }));
+    const kind = (a) => [a.k, !!a.ga, !!a.cap, !!a.re].join(), left = [...it.affixes];
+    return (!!it.q && it.q !== old.q) || old.affixes.some((a) => powerLine(a, it) && !it.affixes.some((x) => x.t === a.t)) || (!!it.plus && JSON.stringify(it.plus) !== JSON.stringify(old.plus)) || (!!old.iconed && old.affixes.some((a) => { const i = left.findIndex((x) => x.t === a.t); return i >= 0 && kind(left.splice(i, 1)[0]) !== kind(a); }));
   }
   function refine(old, it) {
     if (!finer(old, it)) return false;
     if (fuller(old, it)) old.orig = it.orig; if (it.set) old.set = it.set;
     if (it.q) { old.q = it.q; if (it.qmax) old.qmax = it.qmax; }
     if (it.plus) { old.plus = [...it.plus]; old.affixes = old.affixes.filter((a) => it.affixes.some((x) => x.t === a.t) || !CONJ.isCount(a.t) && !it.plus.some((t) => keyOf(t).endsWith(keyOf(a.t)))); }
+    old.affixes = old.affixes.filter((a) => !powerLine(a, it) || it.affixes.some((x) => x.t === a.t));
     const left = [...it.affixes];
-    for (const a of old.affixes) { const i = left.findIndex((x) => x.t === a.t); if (i < 0) continue; const [x] = left.splice(i, 1); a.k = x.k; a.ga = x.ga; if (x.cap) a.cap = true; else delete a.cap; if (x.r) a.r = [...x.r]; else if (!rollAt(a, old.q)) delete a.r; }
+    for (const a of old.affixes) { const i = left.findIndex((x) => x.t === a.t); if (i < 0) continue; const [x] = left.splice(i, 1); put(a, x); if (x.r) a.r = [...x.r]; else if (!rollAt(a, old.q)) delete a.r; }
     return true;
   }
   // Peça anotada antes de o programa guardar a faixa dos afixos. fill: anota as que faltam
@@ -202,6 +212,7 @@
     // Sem certeza da qualidade, a conta do que foi sorteado também não vale
     if (best.q !== other.q) { delete best.q; delete best.qmax; for (const a of best.affixes) { delete a.cap; if (!rollAt(a, 0)) delete a.r; } }
     else best.affixes.forEach((a, i) => { if (a.cap && !other.affixes[i]?.cap) delete a.cap; });
+    best.affixes.forEach((a, i) => { if (a.re && !other.affixes[i]?.re) delete a.re; });
     if (JSON.stringify(best.plus) !== JSON.stringify(other.plus)) delete best.plus;
     if (best.set !== other.set) delete best.set;
     return best;
@@ -212,7 +223,7 @@
     if (old) rolls(it, old, true);
     if (old?.q && !it.q) { it.q = old.q; if (old.qmax) it.qmax = old.qmax; }
     if (it.iconed || !old) return it;
-    for (const a of it.affixes) { const o = old.affixes.find((x) => x.t === a.t); if (o) { a.k = o.k; a.ga = o.ga; if (o.cap) a.cap = true; } }
+    for (const a of it.affixes) { const o = old.affixes.find((x) => x.t === a.t); if (o) put(a, o); }
     if (!it.plus && old.plus) it.plus = [...old.plus];
     if (!it.set && old.set) it.set = old.set;
     if (!it.base && old.base) it.base = old.base;
@@ -389,7 +400,10 @@
   // Linha do nome sem o que sobra do desenho da peça, à direita: "AMULETO F", "AMULETO '"
   const tidyName = (l) => l.replace(/[^\p{L}\s'’-]/gu, "").trim().replace(/(\S\S)(\s+([^AEO\s]|['’-]+))+$/u, "$1");
   // Sinais que o leitor de imagem põe na frente da linha, conforme o ícone do jogo
-  const MARKS = { e: "◆", g: "★", t: "⚒", c: "◈" }, markOf = (l) => Object.keys(MARKS).find((k) => l[0] === MARKS[k]) || "", plain = (l) => l.replace(/[◆★⚒◈✹]/g, "").trim();
+  // e: afixo; r: encantado; g: maior; s: maior com o bônus final; m: comum com o bônus final; t: têmpera; p: poder da peça ou linha horádrica; c: ícone que não conheço
+  const MARKS = { e: "◆", g: "★", t: "⚒", c: "◈", r: "↻", s: "✪", m: "❖", p: "✦" }, markOf = (l) => Object.keys(MARKS).find((k) => l[0] === MARKS[k]) || "", plain = (l) => l.replace(/[◆★⚒◈✹↻✪❖✦]/g, "").trim();
+  // O que o ícone diz do afixo passa de uma leitura para a outra
+  const put = (a, x) => { a.k = x.k; a.ga = x.ga; for (const f of ["cap", "re"]) if (x[f]) a[f] = true; else delete a[f]; };
   // Número em laranja: o afixo que ganhou o bônus final da maximização. Vem logo depois do sinal do ícone
   const HOT = "✹";
   // Peças que trazem um atributo próprio (armadura ou resistência), escrito antes dos afixos
@@ -455,14 +469,16 @@
         for (let n = 0; n < 4 && i < lines.length && !markOf(lines[i]) && !STOP.test(letters(lines[i])) && !BUTTON.test(letters(lines[i])) && (t.endsWith(":") || (!/\.$/.test(t) && !/^[+x]?\d/.test(lines[i]))); n++) t += " " + plain(lines[i++]);
         plus.push(CONJ.tidy(t.replace(/\s*\+?\[[^\]]*\]?%?/g, "").trim())); tail = i; continue;
       }
+      // Estrela dourada: é o poder da peça. "Golpe de Sorte: Até 37% de chance…" parece afixo, mas não é
+      const star = mark === "p" && !setPiece && c !== "seal";
       let hit = null, len = 1, raw = "";
-      for (let n = 1, t = ""; n <= 4 && i + n <= lines.length; n++) {
+      for (let n = 1, t = ""; !star && n <= 4 && i + n <= lines.length; n++) {
         const l = lines[i + n - 1]; if (n > 1 && (markOf(l) || STOP.test(letters(l)) || BUTTON.test(letters(l)) || (plugs && plugAt(lines, i + n - 1, c, ix).hit))) break;
         t = (t + " " + plain(l)).trim();
         const r = /\d/.test(t) && findAffix(ix, t, 0.8);
         if (r && (!hit || r.s > hit.s + 0.02)) { hit = r; len = n; raw = t; }
       }
-      const add = (t, en, tpl) => { const r = rollOf(raw, t, tpl); hot.push(lines[i].includes(HOT)); affixes.push({ t, en, k: mark === "t" ? "t" : "e", ga: false, ok: false, ...(r && { r }) }); marks.push(mark); ranged.push(/\[\s*\d/.test(raw)); spots.push([i, raw]); };
+      const add = (t, en, tpl) => { const r = rollOf(raw, t, tpl); hot.push(lines[i].includes(HOT) || mark === "s" || mark === "m"); affixes.push({ t, en, k: mark === "t" ? "t" : "e", ga: false, ok: false, ...(r && { r }), ...(mark === "r" && { re: true }) }); marks.push(mark); ranged.push(/\[\s*\d/.test(raw)); spots.push([i, raw]); };
       if (hit) {
         // A faixa inteira pode ter ficado na linha de baixo
         if (!/\[\s*\d/.test(raw) && /^\W*\[\s*\d[\d.,]*\s*[-–—]\s*\d[\d.,]*\s*\]/.test(lines[i + len] || "")) raw += " " + lines[i + len++];
@@ -476,14 +492,14 @@
         i += len; if (!own) spots.at(-1).push(i); continue;
       }
       // Afixo que não está no catálogo: guarda o texto como veio
-      if (FREE.test(plain(lines[i]))) {
+      if (!star && FREE.test(plain(lines[i]))) {
         let t = plain(lines[i]), n = 1;
-        while (n < 4 && i + n < lines.length && !/^[+x\d◆★⚒◈]/.test(lines[i + n]) && !/:/.test(lines[i + n]) && (/^[\p{Ll}(\[]/u.test(lines[i + n]) || /\[[^\]]*$/.test(t)) && !STOP.test(letters(lines[i + n]))) t += " " + lines[i + n++];
+        while (n < 4 && i + n < lines.length && !markOf(lines[i + n]) && !/^[+x\d]/.test(lines[i + n]) && !/:/.test(lines[i + n]) && (/^[\p{Ll}(\[]/u.test(lines[i + n]) || /\[[^\]]*$/.test(t)) && !STOP.test(letters(lines[i + n]))) t += " " + lines[i + n++];
         raw = t; add(t.replace(/\s*\+?\[[^\]]*\]?%?(\[[x+]\])?/g, "").replace(/\s*\([^)]*\)?/g, "").replace(/:\./, ":").trim(), "");
         i += n; spots.at(-1).push(i); continue;
       }
       // Texto longo que não é afixo: poder lendário ou único. Depois dele vêm as gemas.
-      if (k0.split(" ").length >= 4 && !/^(all resist|armor)/.test(k0)) {
+      if (star || (k0.split(" ").length >= 4 && !/^(all resist|armor)/.test(k0))) {
         let t = "";
         for (let n = 0; n < 9 && i + n < lines.length; n++) {
           if (n && (STOP.test(letters(lines[i + n])) || RUNEWORD.test(lines[i + n]))) break;
@@ -493,24 +509,26 @@
           if (r && r.s < 0.88 && !named(r.x.x)) continue;
           if (r && (!powerHit || r.s > powerHit.s)) { powerHit = r; said = t; }
         }
-        if (powerHit || k0.split(" ").length >= 7) break;
+        if (powerHit || (!star && k0.split(" ").length >= 7)) break;
+        // Poder que não reconheci: o resto do texto dele também não é afixo
+        if (star) { do i++; while (i < lines.length && !markOf(lines[i]) && !STOP.test(letters(lines[i])) && !BUTTON.test(letters(lines[i])) && !(plugs && plugAt(lines, i, c, ix).hit)); continue; }
       }
       i++;
     }
     // Gema em peça sem poder lendário fica logo abaixo dos afixos. O que a separa deles: o valor é o de uma gema e só ela não mostra intervalo
     let after = pw + 1;
-    if (plugs) for (let n = 0; n < 3 && affixes.length > 1 && ranged.some(Boolean) && !ranged.at(-1) && marks.at(-1) !== "g" && plugAt(lines, spots.at(-1)[0], c, ix).hit; n++) for (const l of [affixes, ranged, marks, spots, hot]) l.pop();
+    if (plugs) for (let n = 0; n < 3 && affixes.length > 1 && ranged.some(Boolean) && !ranged.at(-1) && !/[gs]/.test(marks.at(-1)) && plugAt(lines, spots.at(-1)[0], c, ix).hit; n++) for (const l of [affixes, ranged, marks, spots, hot]) l.pop();
     if (spots.length) after = Math.max(spots.at(-1)[2], tail);
     let sockets = plugs ? socketsIn(lines, after, c, ix, !/^(unique|mythic|set)$/.test(rarity)) : lines.slice(after).some((l) => HOLE.test(letters(l))) ? null : [];
     // Afixo que pode ser uma gema com o número lido errado: não dá para dizer que a peça não tem engaste
-    if (plugs && sockets && !sockets.length && ranged.some(Boolean) && !ranged.at(-1) && marks.at(-1) !== "g" && gemOf(lines.slice(spots.at(-1)[0], spots.at(-1)[2]).map(plain).join(" "), c, ix, true)) sockets = null;
+    if (plugs && sockets && !sockets.length && ranged.some(Boolean) && !ranged.at(-1) && !/[gs]/.test(marks.at(-1)) && gemOf(lines.slice(spots.at(-1)[0], spots.at(-1)[2]).map(plain).join(" "), c, ix, true)) sockets = null;
     // Peça comum: a única linha de armadura ou resistência é a da própria peça, mesmo que um enfeite tenha virado "+"
     if (rarity === "common" && affixes.length === 1 && !ranged[0] && /^(armor|all resist|armadura|de armadura)/.test(keyOf(affixes[0].t))) { base = affixes.pop().t.replace(/^\+/, ""); ranged.pop(); marks.pop(); hot.pop(); }
     // Afixo maior: o ícone da estrela diz; sem ver o ícone, é o que não mostra intervalo na descrição avançada
-    if (power >= GREATER_FROM) affixes.forEach((a, n) => { a.ga = marks[n] === "g" || (!/^[et]$/.test(marks[n]) && ranged.some(Boolean) && !ranged[n]); });
+    if (power >= GREATER_FROM) affixes.forEach((a, n) => { a.ga = /[gs]/.test(marks[n]) || (!/^[etrm]$/.test(marks[n]) && ranged.some(Boolean) && !ranged[n]); });
     // Têmpera que virou maior perde o desenho dela e fica com a estrela. É a última linha: a peça já tem os 4 afixos,
     // ou já tem um igual, e afixo não se repete
-    const last = affixes.at(-1); if (last?.ga && iconed && !/^(seal|charm)$/.test(c) && !marks.includes("t") && !ranged.at(-1) && (marks.filter(Boolean).length > MAX_AFFIXES || affixes.slice(0, -1).some((a) => a.t && keyOf(a.t) === keyOf(last.t) && lone(a.t) === lone(last.t)))) last.k = "t";
+    const last = affixes.at(-1); if (last?.ga && iconed && !/^(seal|charm)$/.test(c) && !marks.includes("t") && marks.at(-1) !== "s" && !ranged.at(-1) && (marks.filter(Boolean).length > MAX_AFFIXES || affixes.slice(0, -1).some((a) => a.t && keyOf(a.t) === keyOf(last.t) && lone(a.t) === lone(last.t)))) last.k = "t";
 
     // Número abaixo do mínimo da faixa não existe no jogo: foi lido errado. Acima do máximo pode ser melhoria da peça
     let wrong = 0; const quality = lines.slice(pw + 1).map(qualityOf).find(Boolean), q = quality?.q || 0;
@@ -706,7 +724,8 @@
       // Vale investir na peça só se ela já for boa
       if (isUnique(it) || (need && short > Math.max(1, Math.floor(need / 2)))) { steps.push({ kind: "better", slot, want: w, item: it, miss: base, short, rank: 30 + short }); continue; }
       if (c.special && !c.name) steps.push({ kind: "imprint", slot, want: w, item: it, rank: 80 });
-      const swapOut = c.extra.find((a) => !a.ga && a.k === "e" && !c.also.includes(a)) || c.extra.find((a) => !a.ga && a.k === "e");
+      // O Ocultista troca sempre o mesmo afixo: em uma peça já encantada, só dá para mexer nele
+      const done = it.affixes.find((a) => a.re), free = c.extra.filter((a) => a.k === "e" && (done ? a === done : !a.ga)), swapOut = free.find((a) => !c.also.includes(a)) || free[0];
       if (short === 1 && swapOut) steps.push({ kind: "enchant", slot, want: w, item: it, miss: base[0], out: swapOut, rank: 70 });
       else if (short) steps.push({ kind: "better", slot, want: w, item: it, miss: base, short, rank: 25 + short });
       if (temper.length) steps.push({ kind: "temper", slot, want: w, item: it, miss: temper, rank: 60 });

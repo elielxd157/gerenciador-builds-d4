@@ -183,10 +183,10 @@ function itemCard(v, s) {
   return h("article", { className: `item q-${g.rarity}` + (g.own ? " own" : "") },
     h("header", {}, sockIcon(itemIcon(g, s), (g.sockets || []).map((n) => ({ has: sockOf(n) }))),
       h("div", { className: "grow" }, h("div", { className: "small dim" }, SLOTS[s] + (g.type && g.type !== SLOTS[s] ? ", " + g.type : "")),
-        h("h3", { className: "r-" + g.rarity }, g.name), enName(g.name, g.en))),
+        h("h3", { className: "r-" + g.rarity }, g.name, nameStars(g)), enName(g.name, g.en))),
     h("ul", {}, affixGroups(g, (a) => h("li", { className: a.ok ? "ok" : "" }, h("label", {},
       h("input", { type: "checkbox", checked: a.ok, onchange: (e) => { a.ok = e.target.checked; e.target.closest("li").className = a.ok ? "ok" : ""; save(); } }),
-      h("span", {}, a.t, a.ga && h("span", { className: "ga" }, " ★ maior"), enName(a.t, a.en)))))),
+      h("span", {}, a.ga && gmark(markKind(a)), a.t, enName(a.t, a.en)))))),
     sockLines(null, g, s, false),
     h("p", { className: "power" }, powerText(g, s)),
     h("div", { className: "end" }, h("label", { className: "own-l" }, h("input", { type: "checkbox", checked: g.own, onchange: (e) => { g.own = e.target.checked; save(); draw(); } }), "Tenho este item"), h("button", { className: "quiet small", onclick: () => itemDialog(v, s) }, "Editar")));
@@ -365,7 +365,7 @@ function editItem(title, old, done, removeLabel, remove) {
     const k = h("select", { "aria-label": "Tipo" }, [["e", "Normal"], ["t", "Têmpera"], ["i", "Implícito"]].map(([x, l]) => h("option", { value: x, selected: x === a.k }, l)));
     const ga = h("input", { type: "checkbox", checked: a.ga });
     const r = h("div", { className: "afx" }, t, k, h("label", { className: "own-l" }, ga, "Maior"), h("button", { type: "button", className: "quiet", "aria-label": "Remover afixo", onclick: () => r.remove() }, "Remover"));
-    r.read = () => { const x = t.value.trim(); return { t: x, en: x === a.t ? a.en : byName(cat.affixes, x)?.e || "", k: k.value, ga: ga.checked, ok: x === a.t && a.ok }; };
+    r.read = () => { const x = t.value.trim(); return { t: x, en: x === a.t ? a.en : byName(cat.affixes, x)?.e || "", k: k.value, ga: ga.checked, ok: x === a.t && a.ok, ...(x === a.t && k.value === a.k && { ...(a.cap && { cap: true }), ...(a.re && { re: true }), ...(a.r && !ga.checked && { r: a.r }) }) }; };
     rows.append(r); return t;
   };
   g.affixes.forEach(addRow); if (!g.affixes.length) for (let i = 0; i < 4; i++) addRow();

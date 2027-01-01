@@ -116,7 +116,9 @@
     const topLine = async (l, pitch, k, ls) => {
       const y1 = l.y0 - 0.12 * pitch, y0 = Math.max(0, l.y0 - 1.25 * pitch), z = k0 * k; if (y1 - y0 < 0.6 * pitch || ls.some((a) => a.y1 > y0 && a.y0 < y1 && (CHAR.wornBand(a.text) || /\p{L}{4}/u.test(a.text)))) return "";
       const r = (await recognize(canvasOf(img, { x, y: top + y0 / z, w: Math.min(W - x, 0.243 * S), h: (y1 - y0) / z }, z, 150, false, true), 7))[0];
-      return r && r.sure > 75 && upper(r.text) && Math.abs(r.x - l.x) < 0.4 * pitch && /^[\p{Lu}'’ -]{3,}$/u.test(r.text) ? r.text.toUpperCase() : "";
+      // Com pouca certeza, só vale se todas as palavras forem do jogo
+      const real = (t) => { const w = CHAR.tidyWords(t, index()); return w.n > 0 && !w.odd && CHAR.fold(t).startsWith(CHAR.fold(w.name)); };
+      return r && (r.sure > 75 || (r.sure > 30 && real(r.text))) && upper(r.text) && Math.abs(r.x - l.x) < 0.4 * pitch && /^[\p{Lu}'’ -]{3,}$/u.test(r.text) ? r.text.toUpperCase() : "";
     };
     const head = async (k) => {
       const ls = await recognize(canvasOf(img, { x, y: top, w: Math.min(W - x, 0.243 * S), h: low - top }, k0 * k), 6), out = [];
