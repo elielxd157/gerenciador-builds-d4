@@ -67,7 +67,7 @@ function eventMap(rows) {
     h("div", { className: "row" }, can && h("button", { className: "primary", onclick: () => { evPick = ""; if (got.k === "legion") return seeLegion(r.s.start, EVENTS.legionSeen(got.v)); markSeen(got.k, r.s.start, got.k === "boss" ? { ...evSeen.boss?.[r.s.start], region: got.v } : got.v); } }, got.k === "boss" ? "O chefe é aqui" : got.k === "legion" ? "A Legião é aqui" : "A Maré está nesta região"),
       h("button", { onclick: () => { evPick = ""; drawEvents(); } }, "Fechar"))), box.lastChild);
   box.querySelector(".zoom").append(h("button", { onclick: () => evGrow(!evBig) }, evBig ? "Reduzir" : "Ampliar"));
-  box.lastChild.textContent = "Os pontos são os do próprio jogo. Ícone forte: é ali, visto por você ou por previsão. Ícone apagado: um dos lugares possíveis. Espada em chamas: altar da Donzela do Sangue; só um por região aparece no jogo. Clique em um ponto para saber mais.";
+  box.lastChild.textContent = "Clique em um ponto para saber mais ou para dizer que é ali.";
   const chip = (k, t) => h("button", { "aria-pressed": String(evOnly === k), onclick: () => evSee(k) }, t);
   return h("div", { className: "evside" + (evBig ? " big" : "") }, h("div", { className: "seg", role: "group", "aria-label": "O que mostrar no mapa" }, chip("", "Tudo"), chip("hell", "Maré"), chip("hellx", "Maré da expansão"), chip("boss", "Chefe"), chip("legion", "Legião")), box);
 }

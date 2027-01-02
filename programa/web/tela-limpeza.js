@@ -32,15 +32,18 @@ const goneOnes = () => me.bag.filter((it) => it.gone && !it.sale);
 function goneBox() {
   const l = goneOnes(), at = Math.max(me.game?.amulet?.at || 0, me.game?.charm?.at || 0); if (!l.length) return null;
   return h("div", { className: "read gone" }, h("div", { className: "row" }, h("div", { className: "grow" }, h("b", {}, l.length === 1 ? "1 item desta lista já saiu do inventário do jogo" : `${l.length} itens desta lista já saíram do inventário do jogo`),
-    h("p", { className: "small dim" }, `${sawText(at).replace("Visto", "Olhei o seu inventário")}. Podem ter sido vendidos, desmanchados, vestidos ou guardados no baú. Só saem daqui se você confirmar.`)),
+    h("p", { className: "small dim" }, `${sawText(at).replace("Visto", "Olhei o seu inventário")}. Só saem daqui se você confirmar.`)),
     h("button", { className: "primary", onclick: () => startClean(l) }, "Ver e tirar")));
 }
-function cleanBox() {
-  const undo = undoBag?.id === me.id && h("button", { onclick: () => { me.bag.push(...undoBag.bag); me.inbox.push(...undoBag.inbox); undoBag = null; changed(); } }, ((n) => n === 1 ? "Desfazer: voltar 1 item" : `Desfazer: voltar ${n} itens`)(undoBag.bag.length + undoBag.inbox.length));
+const undoBtn = () => undoBag?.id === me.id && h("button", { onclick: () => { me.bag.push(...undoBag.bag); me.inbox.push(...undoBag.inbox); undoBag = null; changed(); } }, ((n) => n === 1 ? "Desfazer: voltar 1 item" : `Desfazer: voltar ${n} itens`)(undoBag.bag.length + undoBag.inbox.length));
+// Botões da aba Inventário: limpar, desfazer e pôr no Códice o que foi desmanchado
+function cleanTools() {
   // O programa não sabe se foi vendido ou desmanchado: quem diz é a pessoa
   const fresh = undoBag?.id === me.id ? [...new Set([...undoBag.bag, ...undoBag.inbox].filter((it) => cxNew(me, it) || cxStrong(me, it)?.kind === "strong"))] : [], kinds = [...new Set(fresh.map((it) => cxOf(it.name)))];
   const broke = fresh.length > 0 && h("button", { title: kinds.map((x) => x.p).join(", "), onclick: () => { fresh.forEach((it) => cxTake(me, it)); changed(); toast(kinds.length === 1 ? `${kinds[0].p} está no Códice` : `${kinds.length} aspectos estão no Códice`); } }, kinds.length === 1 ? `Desmanchei: pôr ${kinds[0].p} no Códice` : `Desmanchei: pôr ${kinds.length} aspectos no Códice`);
-  if (!cleaning) return h("div", {}, goneBox(), h("div", { className: "row tools" }, h("button", { onclick: () => startClean() }, "Limpar inventário"), undo, broke));
+  return [undoBtn(), broke, me.bag.length > 0 && h("button", { onclick: () => startClean() }, "Limpar inventário")];
+}
+function cleanBox() {
   const rows = cleanRows(), boxes = new Map(); for (const x of cleaning) if (!rows.some((r) => r.it === x)) cleaning.delete(x);
   const none = h("button", { className: "quiet", onclick: () => { cleaning.clear(); show(); } }, "Desmarcar todos"), go = h("button", { className: "primary", onclick: take }), stay = h("button", { onclick: () => { const l = [...cleaning]; cleaning = null; toStash(me, l); toast(l.length === 1 ? "1 item foi para a lista do baú" : l.length + " itens foram para a lista do baú"); } }, "Foram para o baú");
   // Marcar não redesenha a tela: só acerta as caixas e o botão
@@ -58,7 +61,7 @@ function cleanBox() {
   const box = h("div", { className: "read clean" },
     h("div", { className: "row" }, h("b", { className: "grow" }, "Limpar inventário"), h("button", { className: "quiet", onclick: () => { cleaning = null; draw(); } }, "Fechar")),
     h("p", { className: "small dim" }, "Marque o que você já vendeu ou desmanchou. Só sai da lista deste programa, nada muda no jogo."),
-    h("div", { className: "row" }, pick("Marcar os que saíram do jogo", of("gone")), pick("Marcar todos", rows), pick("Marcar leituras estranhas", of("odd")), pick("Marcar repetidos", of("dup")), pick("Marcar os que não melhoram nenhuma build", of("none")), !of("gone").length && pick(`Marcar os mais antigos, porque no jogo só cabem ${ROOM}`, old), undo),
+    h("div", { className: "row" }, pick("Marcar os que saíram do jogo", of("gone")), pick("Marcar todos", rows), pick("Marcar leituras estranhas", of("odd")), pick("Marcar repetidos", of("dup")), pick("Marcar os que não melhoram nenhuma build", of("none")), !of("gone").length && pick(`Marcar os mais antigos, porque no jogo só cabem ${ROOM}`, old), undoBtn()),
     h("table", {}, h("tbody", {}, rows.map(line))),
     h("div", { className: "row clean-bar" }, none, stay, go)); // presa embaixo da tela: com muitos itens, o fim da lista fica longe
   show(); return box;

@@ -69,8 +69,7 @@ function cxRead(files) {
 function cxScanBox() {
   const s = cxSeen?.who === me.id ? cxSeen : null;
   const n = () => s.pick.size, save1 = h("button", { className: "primary", onclick: () => { const c = n(); for (const x of s.pick) cxPut(me, x); cxSeen = null; changed(); toast(c === 1 ? "1 aspecto marcado" : `${c} aspectos marcados`); } }), upd = () => { save1.textContent = n() ? `Marcar ${n()} no Códice` : "Marcar no Códice"; save1.disabled = !n(); };
-  const box = h("div", { className: "read", id: "cxscan" }, h("div", { className: "row" }, h("b", { className: "grow" }, "Ler do print do jogo")),
-    !s && h("p", { className: "small dim" }, "Abra o Códice do Poder no jogo, aperte Win+Shift+S, recorte a tela inteira e aperte Ctrl+V aqui. Role a lista e repita para ler o resto."),
+  const box = h("div", { className: "read", id: "cxscan" }, h("div", { className: "row" }, h("p", { className: "grow" }, h("b", {}, "Marque os aspectos que você já tem"), !s && h("span", { className: "small dim" }, " ou cole um print do Códice do jogo com Ctrl+V")), helpMark("Com isso o Assistente diz quais você já pode imprimir e não manda procurar o que você tem.", "Para ler do jogo: abra o Códice do Poder, aperte Win+Shift+S, recorte a tela inteira e aperte Ctrl+V aqui. Role a lista e repita para ler o resto.")),
     s && h("div", { className: "stack" }, h("p", {}, `Achei ${s.list.length === 1 ? "1 aspecto que ainda não está marcado" : s.list.length + " aspectos que ainda não estão marcados"}. Escolha os que estão acesos no jogo: os apagados você ainda não tem.`),
       h("div", { className: "cxs" }, s.list.map((x) => h("label", { className: "cx" }, h("input", { type: "checkbox", checked: s.pick.has(x), onchange: (e) => { s.pick[e.target.checked ? "add" : "delete"](x); upd(); } }), h("div", {}, h("b", {}, x.p), h("p", { className: "small dim" }, POWER.text(x.d, x.n)))))),
       h("div", { className: "row" }, save1, h("button", { onclick: () => { s.pick = new Set(s.list); draw(); } }, "Escolher todos"), h("button", { className: "quiet", onclick: () => { cxSeen = null; draw(); } }, "Descartar"))));
@@ -88,7 +87,6 @@ function codexView(b, v) {
   }
   fill();
   return h("section", { className: "stack codex" },
-    h("p", { className: "dim" }, "Marque os aspectos que você já tem no Códice do Poder do jogo. Com isso o Assistente diz quais você já pode imprimir e não manda procurar o que você tem."),
     cxScanBox(),
     want.size > 0 && h("div", {}, h("h3", { className: "sec" }, miss ? `A sua build pede ${want.size}, e ${miss === 1 ? "falta 1" : "faltam " + miss}` : `A sua build pede ${want.size}, e você tem todos`), h("div", { className: "cxs" }, [...want].map(([x, s]) => line(x, "em " + names2(s))))),
     loose.length > 0 && h("div", {}, h("h3", { className: "sec" }, "No seu inventário, para desmanchar"), h("p", { className: "small dim" }, "Aspectos que ainda não estão no Códice, ou mais fortes que o seu. Desmanche a peça no Ferreiro e o aspecto dela vai para lá."),

@@ -10,15 +10,7 @@ function itemCell({ it, slot, label, ghost, mark, done, card, pick, rows = [] })
   const icon = itemIcon(it || ghost || {}, slot), me2 = pick !== undefined && picked === pick;
   const b = h("button", { className: `cell q-${it ? it.rarity : "none"}`, "aria-label": label + (mark ? `, ${mark} afixos da build` : "") + sockLabel(rows), "aria-pressed": String(me2), onclick: () => { picked = pick; draw(); } },
     icon, h("span", { className: "cell-name" }, it ? called(it) : SLOTS[slot] || ""), socks(rows), mark && h("span", { className: "mark" + (done ? " done" : "") }, mark));
-  let tip = null; const hide = () => { tip?.remove(); tip = null; };
-  b.addEventListener("mouseenter", () => {
-    if (picked === pick) return; // já está aberto ao lado
-    tip = h("div", { className: "item-tip", role: "presentation" }, card()); b.parentNode.append(tip);
-    const r = b.getBoundingClientRect(), t = tip.getBoundingClientRect();
-    tip.style.left = (r.right + 10 + t.width < innerWidth ? r.right + 10 : Math.max(8, r.left - 10 - t.width)) + "px";
-    tip.style.top = Math.max(8, Math.min(r.top, innerHeight - t.height - 8)) + "px";
-  });
-  b.addEventListener("mouseleave", hide);
+  hoverCard(b, () => picked !== pick && card()); // já está aberto ao lado
   return b;
 }
 // slots: { espaço: { it, w, c, own } }; slotCard(s, tip) monta a descrição de um espaço

@@ -1,7 +1,7 @@
 "use strict";
 // Aba Comércio: o que comprar, o que vender e o histórico de trocas do personagem.
 let offers = [];
-const folds = { ideas: true, rest: true };
+const folds = {};
 const trade = () => { const t = (me.trade ||= {}); t.buy ||= []; t.log ||= []; return t; };
 
 // Cada pedido lembra a etapa da build de onde veio, para Leveling e Starter não se misturarem
@@ -35,10 +35,8 @@ function tradeWarning(it) {
 function tradeView(b, v) {
   const t = trade();
   const file = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: (e) => { readPrints(e.target.files); e.target.value = ""; } });
-  const site = h("div", { className: "read", style: "margin-top:0" },
-    h("div", { className: "row" }, h("b", { className: "grow" }, "Vale a pena comprar?"), h("button", { onclick: clip }, "Colar print do anúncio"), h("button", { onclick: () => file.click() }, "Abrir prints"), file,
-      h("button", { className: "primary", onclick: () => goTool("site") }, "Abrir diablo.trade")),
-    h("p", { className: "small dim" }, "Dentro do programa, o diablo.trade já mostra quais anúncios melhoram a sua build. Achou um item em outro lugar? Recorte com Win+Shift+S e aperte Ctrl+V aqui."));
+  const site = h("div", { className: "row tools" }, h("button", { className: "primary", onclick: () => goTool("site") }, "Abrir diablo.trade"), h("button", { onclick: clip }, "Colar print do anúncio"), h("button", { onclick: () => file.click() }, "Abrir prints"), file, h("span", { className: "grow" }),
+    helpMark("Dentro do programa, o diablo.trade já mostra quais anúncios melhoram a sua build.", "Achou um item em outro lugar? Recorte com Win+Shift+S e aperte Ctrl+V aqui: eu digo se vale a pena comprar.", "Troque só por ouro e itens do jogo. Comprar ou vender por dinheiro real viola as regras da Blizzard."));
 
   // ---- comprar
   const key = (w) => w.en || w.name, now = t.buy.filter((x) => ofStage(x, v)), other = t.buy.filter((x) => !ofStage(x, v)), listed = new Set(now.map((x) => x.slot + key(x.want)));
@@ -59,8 +57,7 @@ function tradeView(b, v) {
     other.length > 0 && h("details", { style: "margin-top:12px", open: folds.other, ontoggle: (e) => { folds.other = e.target.open; } }, h("summary", {}, `De outras etapas (${other.length})`),
       h("div", { className: "row", style: "margin:10px 0" }, h("p", { className: "small dim grow" }, "Pedidos que não são da etapa escolhida acima."), h("button", { className: "quiet small", onclick: () => confirmDialog("Tirar os pedidos de outras etapas?", "Só a lista de compras muda. Itens e builds continuam.", "Tirar pedidos", () => { t.buy = now; changed(); }) }, "Tirar todos")),
       h("div", { className: "gear" }, other.map(buyCard))),
-    ideas.length > 0 && h("details", { style: "margin-top:12px", open: folds.ideas, ontoggle: (e) => { folds.ideas = e.target.open; } }, h("summary", {}, `Sugestões do Assistente (${ideas.length})`), h("table", {}, h("tbody", {}, ideas.map((s) => h("tr", {}, h("td", {}, wantName(s.want), h("span", { className: "small dim" }, " " + SLOTS[s.slot])),
-      h("td", { style: "text-align:right" }, h("button", { className: "quiet small", onclick: () => { wantToBuy(s.slot, s.want); changed(); } }, "Quero comprar"))))))),
+    ideas.length > 0 && foldPart("ideas", "Sugestões do Assistente", h("ul", { className: "buys" }, ideas.map((x) => h("li", {}, h("button", { className: "srow", title: "Pôr na lista de compras", onclick: () => { foldStay.add("ideas"); wantToBuy(x.slot, x.want); changed(); } }, itemIcon(x.want, x.slot), h("span", { className: "grow" }, h("b", { className: "r-" + x.want.rarity }, CHAR.isUnique(x.want) ? x.want.name : SLOTS[x.slot]), h("small", {}, CHAR.isUnique(x.want) ? SLOTS[x.slot] : wantName(x.want))), h("span", { className: "small" }, "Quero comprar"))))), { open: !now.length, note: String(ideas.length) }),
     !v && h("p", { className: "small dim", style: "margin-top:8px" }, "Escolha uma build acima para receber sugestões de compra."));
 
   // ---- vender
@@ -72,8 +69,8 @@ function tradeView(b, v) {
       h("div", { className: "row dest" }, h("button", { onclick: () => copy(CHAR.sellAd(it, it.price), "Anúncio copiado, em inglês") }, "Copiar anúncio"),
         h("button", { onclick: () => closeDeal("sell", it.name, it.price, () => { me.bag = me.bag.filter((y) => y !== it); }) }, "Vendi"), h("button", { className: "quiet small", onclick: () => { delete it.sale; changed(); } }, "Não vender")))))
       : h("p", { className: "dim" }, "Nada à venda ainda."),
-    rest.length ? h("details", { style: "margin-top:12px", open: folds.rest, ontoggle: (e) => { folds.rest = e.target.open; } }, h("summary", {}, `Itens do inventário (${rest.length})`), h("table", {}, h("tbody", {}, rest.map(({ it, keep, way }) => h("tr", {}, h("td", {}, called(it)),
-      h("td", { className: "small dim" }, !wants.length ? "Sem build para comparar" : keep ? "Ajuda em uma build sua" : way ? "Empata com o seu: compare antes" : "Não melhora nenhuma build sua", worthShort(it) && h("b", {}, " · " + worthShort(it))), h("td", { style: "text-align:right" }, h("button", { className: "quiet small", onclick: () => { it.sale = true; changed(); } }, "Quero vender")))))))
+    rest.length ? foldPart("rest", "Itens do inventário", h("table", {}, h("tbody", {}, rest.map(({ it, keep, way }) => h("tr", {}, h("td", {}, called(it)),
+      h("td", { className: "small dim" }, !wants.length ? "Sem build para comparar" : keep ? "Ajuda em uma build sua" : way ? "Empata com o seu: compare antes" : "Não melhora nenhuma build sua", worthShort(it) && h("b", {}, " · " + worthShort(it))), h("td", { style: "text-align:right" }, h("button", { className: "quiet small", onclick: () => { foldStay.add("rest"); it.sale = true; changed(); } }, "Quero vender")))))), { open: !out.length, note: String(rest.length) })
       : !out.length && h("p", { className: "small dim" }, "Leia os itens do seu inventário para escolher o que vender."));
 
   // ---- histórico
@@ -87,5 +84,5 @@ function tradeView(b, v) {
     return h("article", { className: "item q-" + it.rarity }, title(it), affixList(it), verdict(it, v), !v && h("p", { className: "small dim" }, "Escolha uma build acima para comparar."), tradeWarning(it),
       h("div", { className: "row dest" }, h("button", { onclick: () => closeDeal("buy", it.name, 0, () => { drop(); me.bag.push(it); }) }, "Comprei"), tryButton(it, v), h("button", { className: "quiet small", onclick: () => { drop(); draw(); } }, "Dispensar")));
   })));
-  return h("section", {}, site, offerCards, buy, sell, log, h("p", { className: "small dim", style: "margin-top:22px" }, "Troque só por ouro e itens do jogo. Comprar ou vender por dinheiro real viola as regras da Blizzard."));
+  return h("section", {}, site, offerCards, buy, sell, log);
 }

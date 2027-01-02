@@ -201,12 +201,12 @@ function skillsView(b, v) {
   const tree = cat.trees[b.cls], list = skillList || !tree, seg = (on, t) => h("button", { "aria-pressed": String(!skillPath && skillList === on), onclick: () => { skillList = on; skillPath = false; draw(); } }, t), pathSeg = h("button", { "aria-pressed": String(skillPath), onclick: () => { skillPath = true; draw(); } }, "Progressão");
   if (skillPath) return h("section", { className: "stack" }, h("div", { className: "tools", style: "margin:0" }, h("div", { className: "seg" }, tree && seg(false, "Árvore"), pathSeg, seg(true, "Lista")), h("label", {}, h("input", { type: "checkbox", checked: treeNames, onchange: (e) => { treeNames = e.target.checked; draw(); } }), "Mostrar nomes na árvore"), enToggle()), pathView(b, v));
   return h("section", { className: "stack" }, h("div", { className: "tools", style: "margin:0" }, tree && h("div", { className: "seg" }, seg(false, "Árvore"), pathSeg, seg(true, "Lista")), !list && h("label", {}, h("input", { type: "checkbox", checked: treeNames, onchange: (e) => { treeNames = e.target.checked; draw(); } }), "Mostrar nomes na árvore"), enToggle(), h("button", { onclick: () => skillDialog(v, -1) }, "Adicionar habilidade")),
-    !v.skills.length && h("p", { className: "dim" }, "Nenhuma habilidade nesta variante."), mechStrip(b, v),
+    !v.skills.length && h("p", { className: "dim" }, "Nenhuma habilidade nesta variante."),
     !list && treeView(b, v),
     list && v.skills.length > 0 && h("table", {}, h("thead", {}, h("tr", {}, ["Habilidade", "Pontos", "Aprimoramentos", ""].map((t) => h("th", {}, t)))),
       h("tbody", {}, v.skills.map((s, i) => h("tr", {}, h("td", {}, h("b", {}, s.n), s.bar && h("span", { className: "small dim" }, " na barra"), enName(s.n, s.en)),
         h("td", {}, s.r || ""), h("td", {}, s.mods.join(", ")), h("td", {}, h("button", { className: "quiet small", onclick: () => skillDialog(v, i) }, "Editar")))))),
-    v.extra.length > 0 && h("div", {}, v.extra.map((x) => h("p", {}, h("span", { className: "dim" }, x.k + ": "), x.v))));
+    v.extra.length > 0 && h("div", {}, v.extra.map((x) => h("p", {}, h("span", { className: "dim" }, x.k + ": "), x.v))), mechStrip(b, v));
 }
 
 // ---------- excelência ----------

@@ -311,8 +311,10 @@ function markBuild(b, v, mine) {
 }
 function myBag(b, v) {
   if (stashTab && !cleaning) return stashView(b, v);
-  if (!me.bag.length && !(cleaning && me.inbox.length)) return h("section", {}, h("div", { className: "row tools" }, bagTabs()), undoBag?.id === me.id && !(cleaning = null) && cleanBox(), h("p", { className: "dim" }, "Nenhum item guardado. Leia um item e escolha Está no inventário."));
-  return h("section", {}, !cleaning && h("div", { className: "row tools" }, bagTabs()), cleanBox(), !cleaning && h("div", { className: "gear" }, me.bag.map((it) => looseCard(me.bag, it, v, true))));
+  const tools = h("div", { className: "row tools" }, bagTabs(), h("span", { className: "grow" }), cleanTools());
+  if (!me.bag.length && !(cleaning && me.inbox.length)) { cleaning = null; return h("section", {}, tools, h("p", { className: "dim" }, "Nenhum item guardado. Leia um item e escolha Está no inventário.")); }
+  if (cleaning) return h("section", {}, cleanBox());
+  return h("section", {}, tools, goneBox(), looseGroups(looseKinds(me.bag, true), v, (it) => bagDialog(it, v)));
 }
 // ---------- assistente ----------
 const names = (l) => l.map((a) => a.t).join("; ");
@@ -357,45 +359,39 @@ function stepCard(s, first) {
 function assistant(b, v) {
   const items = [...Object.values(me.gear), ...me.bag];
   const rank = builds.filter((x) => x.cls === me.cls).flatMap((x) => x.variants.map((y) => ({ x, y, pct: CHAR.fit(items, y.gear).pct }))).filter((r) => Object.keys(r.y.gear).length).sort((p, q) => q.pct - p.pct);
-  const ranking = rank.length > 0 && h("div", {}, h("h3", { className: "sec" }, "Quais builds combinam com os seus itens"),
-    h("p", { className: "small dim" }, "Conta o que está equipado e no inventário. O poder certo vale mais que um afixo."),
-    h("table", {}, h("tbody", {}, rank.slice(0, 6).map((r) => h("tr", {}, h("td", {}, r.x.name, h("span", { className: "small dim" }, " " + r.y.name)), h("td", {}, r.pct + "%"),
-      h("td", { style: "text-align:right" }, r.y === v ? h("span", { className: "small dim" }, "Seguindo") : h("button", { className: "quiet small", onclick: () => { me.build = r.x.id; me.variant = r.y.id; changed(); } }, "Seguir esta")))))));
+  const ranking = rank.length > 0 && foldPart("rank", "Quais builds combinam com os seus itens", h("table", {}, h("tbody", {}, rank.slice(0, 6).map((r) => h("tr", {}, h("td", {}, r.x.name, h("span", { className: "small dim" }, " " + r.y.name)), h("td", {}, r.pct + "%"),
+      h("td", { style: "text-align:right" }, r.y === v ? h("span", { className: "small dim" }, "Seguindo") : h("button", { className: "quiet small", onclick: () => { me.build = r.x.id; me.variant = r.y.id; changed(); } }, "Seguir esta")))))), { open: !v, help: "Conta o que está equipado e no inventário. O poder certo vale mais que um afixo." });
   if (!v) return h("section", {}, h("p", {}, rank.length ? "Escolha abaixo qual build seguir. O assistente monta os próximos passos a partir dela." : `Importe uma build de ${CLASSES[me.cls]} para o assistente montar os próximos passos.`),
     !rank.length && h("div", { className: "row", style: "margin-top:12px" }, h("button", { className: "primary", onclick: () => showGuides() }, "Ver guias do Maxroll"), h("button", { onclick: importDialog }, "Importar build")), ranking);
-  const np = nextPoint(b, v, me), nextSkill = np && h("div", { className: "read", id: "nextpt" }, h("div", { className: "row" }, h("span", { className: "grow" }, np.wait ? `Ponto de habilidade ao chegar no nível ${np.x.q}: ` : "Próximo ponto de habilidade: ", h("b", {}, pointText(np.x))), h("button", { onclick: () => { ctab = "skills"; myPath = true; draw(); } }, "Ver progressão")));
-  if (!Object.keys(v.gear).length) return h("section", {}, nextSkill, mechBox(b, v), h("p", {}, "Esta variante não tem equipamento. Escolha outra variante ou build."), ranking);
+  const go = (k) => () => { ctab = k; draw(); }, np = nextPoint(b, v, me);
+  const nextSkill = np && h("li", { className: "qrow", id: "nextpt" }, disc("point"), h("span", { className: "grow" }, np.wait ? `Ponto de habilidade ao chegar no nível ${np.x.q}: ` : "Próximo ponto de habilidade: ", h("b", {}, pointText(np.x))), h("button", { onclick: () => { myPath = true; go("skills")(); } }, "Ver progressão"));
+  if (!Object.keys(v.gear).length) return h("section", {}, h("ul", { className: "qrows" }, nextSkill, mechBox(b, v)), h("p", {}, "Esta variante não tem equipamento. Escolha outra variante ou build."), ranking);
 
-  const steps = CHAR.plan(me.gear, looseOf(me, v.gear), v.gear), pct = CHAR.fit(Object.values(me.gear), v.gear).pct;
-  const now = steps.filter((s) => s.rank >= 60), rest = steps.filter((s) => s.rank < 60), none = rest.filter((s) => s.kind === "empty");
-  // Muitos espaços sem leitura viram um passo só
-  const seek = none.length > 3 ? rest.filter((s) => s.kind !== "empty") : rest;
-  const list = (title, l, off) => l.length > 0 && h("div", {}, h("h3", { className: "sec" }, title), h("ol", { className: "steps" }, l.map((s, i) => stepCard(s, off && !i))));
+  const plan = CHAR.plan(me.gear, looseOf(me, v.gear), v.gear), goals = goalsBox(v, plan), none = plan.filter((s) => s.kind === "empty");
+  // Muitos espaços sem leitura viram uma linha só. O que já é meta não se repete embaixo
+  const left = goals.rest.filter((s) => s.kind !== "empty" || none.length <= 3), now = left.filter((s) => s.rank >= 60), seek = left.filter((s) => s.rank < 60);
+  const steps = (l) => h("ol", { className: "steps" }, l.map((s) => stepCard(s)));
 
   me.skills ||= [];
-  const id = (s) => s.en || s.n, left = v.skills.filter((s) => !me.skills.includes(id(s))).length;
-  const skills = v.skills.length > 0 && h("details", { className: "sec", open: skillsOpen, ontoggle: (e) => { skillsOpen = e.target.open; } }, h("summary", {}, left ? `Habilidades: faltam ${left} de ${v.skills.length}` : "Habilidades: todas prontas"),
+  const id = (s) => s.en || s.n, lack = v.skills.filter((s) => !me.skills.includes(id(s))).length;
+  const skills = v.skills.length > 0 && foldPart("skills", lack ? `Habilidades: faltam ${lack} de ${v.skills.length}` : "Habilidades: todas prontas",
     h("ul", { className: "ticks" }, v.skills.map((s) => h("li", {}, h("label", {}, h("input", { type: "checkbox", checked: me.skills.includes(id(s)), onchange: (e) => { me.skills = me.skills.filter((x) => x !== id(s)); if (e.target.checked) me.skills.push(id(s)); changed(); } }),
       h("span", {}, s.n, h("span", { className: "small dim" }, [s.r && ` ${s.r} ${s.r === 1 ? "ponto" : "pontos"}`, me.ranks?.[s.en || s.n] && `você tem ${rankText(me, s.en || s.n)}`, s.mods.length && s.mods.join(", ")].filter(Boolean).join(", "))))))));
   const st = v.paragon.at(-1), bd = st?.boards.map((x, i) => ({ x, i, n: x.nodes.filter((k) => !(me.paragon[x.id || x.n] || []).includes(k)).length })).find((x) => x.n);
-  const par = st?.boards.length > 0 && h("div", { className: "row sec" }, h("p", { className: "grow" }, bd ? `Excelência: siga no tabuleiro ${bd.i + 1}, ${bd.x.n}. ${bd.n === 1 ? "Falta 1 ponto" : `Faltam ${bd.n} pontos`}${bd.x.g ? ` e o glifo é ${bd.x.g}` : ""}.` : "Excelência: todos os pontos da build marcados."),
-    h("button", { onclick: () => { ctab = "paragon"; draw(); } }, "Ver tabuleiros"));
+  const par = st?.boards.length > 0 && !goals.kinds.has("board") && shortRow("board", bd ? `Excelência: siga no tabuleiro ${bd.i + 1}, ${bd.x.n}. ${bd.n === 1 ? "Falta 1 ponto" : `Faltam ${bd.n} pontos`}${bd.x.g ? ` e o glifo é ${bd.x.g}` : ""}.` : "Excelência: todos os pontos da build marcados.", h("button", { onclick: go("paragon") }, "Ver tabuleiros"));
+  const rows = [none.length > 3 && !goals.kinds.has("read") && shortRow("read", `Faltam ler ${none.length} espaços: ${slotNames(none.map((s) => s.slot))}. Leia o que você usa neles para eu sugerir melhor.`, h("button", { onclick: go("gear") }, "Ver o que a build pede")), !goals.kinds.has("point") && nextSkill, mechBox(b, v), par].filter(Boolean);
 
-  return h("section", {}, h("p", {}, `Seu equipamento está ${pct}% pronto para ${b.name}, ${v.name}.`), h("div", { className: "bar", style: "max-width:420px" }, h("i", { style: `width:${pct}%` })),
-    stageBox(me),
-    goalsBox(v),
-    !steps.length && h("p", { className: "better", style: "margin-top:14px" }, "Seu equipamento já tem tudo o que esta variante pede. Veja abaixo se há outra para seguir."),
-    none.length > 3 && h("div", { className: "row sec" }, h("p", { className: "grow" }, `Faltam ler ${none.length} espaços: ${slotNames(none.map((s) => s.slot))}. Leia o que você usa neles para eu sugerir melhor.`), h("button", { onclick: () => { ctab = "gear"; draw(); } }, "Ver o que a build pede")),
-    list("Faça agora", now, true), list(now.length ? "Depois, procure no jogo" : "Procure no jogo", seek, false),
-    now.length > 0 && h("p", { className: "small dim", style: "margin-top:8px" }, "Imprimir, encantar ou temperar costuma prender o item à conta. Se preferir vender, faça isso antes. Depois de mexer no item, leia de novo para guardar os valores certos."),
-    nextSkill, mechBox(b, v), skills, par, ranking);
+  return h("section", { className: "assist" }, goals.el,
+    !plan.length && h("p", { className: "better", style: "margin-top:14px" }, "Seu equipamento já tem tudo o que esta variante pede. Veja abaixo se há outra para seguir."),
+    rows.length > 0 && h("ul", { className: "qrows" }, rows),
+    now.length > 0 && foldPart("now", now.length === 1 ? "Mais 1 coisa para fazer agora" : `Mais ${now.length} coisas para fazer agora`, steps(now)),
+    seek.length > 0 && foldPart("seek", "Procure no jogo", steps(seek), { note: String(seek.length) }), skills, ranking);
 }
 // Escolha da classe que falta, no Assistente
 function mechBox(b, v) {
-  const t = mechTodo(b, v, me); if (!t) return "";
-  return h("div", { className: "read", id: "nextmech" }, h("div", { className: "row" }, h("span", { className: "grow" }, h("b", {}, t.title), h("span", { className: "small dim", style: "display:block" }, (t.sure ? "" : "Se já usa, marque. ") + t.text)), h("button", { onclick: t.done }, "Já uso"), h("button", { onclick: () => { ctab = "mech"; draw(); } }, "Ver " + t.m.p)));
+  const t = mechTodo(b, v, me); if (!t) return null;
+  return h("li", { className: "qrow", id: "nextmech" }, disc("mech"), h("span", { className: "grow" }, h("b", {}, t.title), h("span", { className: "small dim", style: "display:block" }, (t.sure ? "" : "Se já usa, marque. ") + t.text)), h("button", { onclick: t.done }, "Já uso"), h("button", { onclick: () => { ctab = "mech"; draw(); } }, "Ver " + t.m.p));
 }
-let skillsOpen = false;
 
 // ---------- habilidades ----------
 // Guarda o grau de uma habilidade e marca como pronta quando chega ao que a build pede
@@ -426,28 +422,24 @@ function mySkills(b, v) {
   const list = v?.skills || [], own = (s) => { const c = cat.skills.find((x) => x.c === me.cls && (x.e === s.en || [x.p, x.e].includes(s.n))); return (c && me.ranks?.[c.e]) || 0; };
   const ready = list.filter((s) => own(s) >= Math.max(1, s.r) || me.skills?.includes(s.en || s.n)).length;
   const seg = h("div", { className: "seg" }, [[false, "Minha árvore"], [true, "Progressão"]].map(([k, t]) => h("button", { "aria-pressed": String(myPath === k), onclick: () => { myPath = k; draw(); } }, t)));
-  if (myPath) return h("section", { className: "stack" }, h("div", { className: "tools", style: "margin:0" }, seg, h("label", {}, h("input", { type: "checkbox", checked: treeNames, onchange: (e) => { treeNames = e.target.checked; draw(); } }), "Mostrar nomes na árvore"), enToggle()), oldRanks(), pathView(b, v, me));
-  return h("section", { className: "stack" }, seg,
-    h("div", { className: "tools", style: "margin:0" }, h("span", {}, list.length ? `Você tem ${ready} de ${list.length} habilidades da build no grau pedido` : "Escolha uma build acima para ver o que falta."),
-      h("label", {}, h("input", { type: "checkbox", checked: treeNames, onchange: (e) => { treeNames = e.target.checked; draw(); } }), "Mostrar nomes na árvore"), enToggle()),
-    mechStrip(b, v, me), oldRanks(),
-    h("p", { className: "small dim" }, "Com o programa acompanhando, pare o mouse em cada habilidade dentro do jogo para eu guardar os seus pontos (os graus que vêm de itens ficam à parte), ou clique nela aqui para anotar. Os aprimoramentos e os pontos devolvidos eu vejo sozinho, com a árvore aberta no jogo. Laranja: falta para a build. Dourado: pronta. Vermelho: você tem e a build não usa. O mesmo vale para os aprimoramentos: tracejado é o que a build pede e falta."),
-    treeView({ cls: me.cls }, v || { id: "", skills: [], extra: [] }, me));
+  const names1 = h("label", {}, h("input", { type: "checkbox", checked: treeNames, onchange: (e) => { treeNames = e.target.checked; draw(); } }), "Mostrar nomes na árvore"), bar = (...x) => h("div", { className: "tools", style: "margin:0" }, seg, x, h("span", { className: "grow" }), names1, enToggle(),
+    helpMark("Com o programa acompanhando, pare o mouse em cada habilidade dentro do jogo para eu guardar os seus pontos, ou clique nela aqui para anotar. Os graus que vêm de itens ficam à parte.", "Com a árvore aberta no jogo, vejo sozinho os aprimoramentos e os pontos devolvidos.", "Laranja: falta para a build. Dourado: pronta. Vermelho: você tem e a build não usa. Tracejado: aprimoramento que a build pede e falta."));
+  if (myPath) return h("section", { className: "stack" }, bar(), oldRanks(), pathView(b, v, me));
+  return h("section", { className: "stack" }, bar(h("span", { className: "dim" }, list.length ? `${ready} de ${list.length} habilidades da build no grau pedido` : "Escolha uma build acima para ver o que falta.")), oldRanks(),
+    treeView({ cls: me.cls }, v || { id: "", skills: [], extra: [] }, me), mechStrip(b, v, me));
 }
 
 // ---------- excelência ----------
 function myParagon(b, v) {
   const st = v && v.paragon.at(-1);
-  const reader = h("p", { className: "small dim tip-line" }, "Com o programa acompanhando, abra a excelência no jogo e pare em cada tabuleiro por uns 3 segundos, sem descrição aberta por cima. Também dá para colar aqui um print da tela inteira com Ctrl+V.");
-  if (!st || !st.boards.length) return h("section", {}, reader, h("p", { className: "dim" }, "Escolha acima uma build que tenha tabuleiros de excelência."));
+  const help = helpMark("Com o programa acompanhando, abra a excelência no jogo e pare em cada tabuleiro por uns 3 segundos, sem descrição aberta por cima. Também dá para colar aqui um print da tela inteira com Ctrl+V.", "Se algo saiu errado, clique no ponto para corrigir.", "Borda laranja tracejada: a build pede e falta. Borda vermelha: você tem e a build não usa.");
+  if (!st || !st.boards.length) return h("section", {}, h("div", { className: "row tools" }, h("p", { className: "dim grow" }, "Escolha acima uma build que tenha tabuleiros de excelência."), help));
   const total = st.boards.reduce((a, x) => a + x.nodes.length, 0), key = (bd) => bd.id || bd.n;
   const have = st.boards.reduce((a, bd) => { const m = new Set(me.paragon[key(bd)] || []); return a + bd.nodes.filter((i) => m.has(i)).length; }, 0);
   const extra = Object.keys(me.paragon).filter((k) => me.paragon[k].length && !st.boards.some((x) => key(x) === k)).map((k) => cat.boards.find((x) => x.i.includes(k))?.p || k);
-  return h("section", {}, reader, h("p", { style: "margin-bottom:6px" }, `Você tem ${have} de ${total} pontos da build.`),
-    h("p", { className: "small dim", style: "margin-bottom:14px" }, "Se algo saiu errado, clique no ponto para corrigir. Borda laranja tracejada: a build pede e falta. Borda vermelha: você tem e a build não usa."),
-    extra.length > 0 && h("p", { className: "small dim", style: "margin-bottom:14px" }, `Você também tem pontos em ${extra.join(", ")}, que esta build não usa.`),
-    glyphBox(b, st),
-    boardsMap(b, st, "c" + me.id + v.id, (bd) => new Set(me.paragon[key(bd)] || []), (bd, i) => { const m = new Set(me.paragon[key(bd)] || []); m.has(i) ? m.delete(i) : m.add(i); me.paragon[key(bd)] = [...m]; changed(); }),
+  const glyphs = glyphBox(b, st);
+  return h("section", {}, h("div", { className: "row tools" }, h("p", { className: "grow" }, h("b", {}, `${have} de ${total}`), " pontos da build", extra.length > 0 && h("span", { className: "small dim" }, `. Você também tem pontos em ${extra.join(", ")}, que esta build não usa.`)), help),
+    h("div", { className: "pgrid" + (glyphs ? "" : " one") }, boardsMap(b, st, "c" + me.id + v.id, (bd) => new Set(me.paragon[key(bd)] || []), (bd, i) => { const m = new Set(me.paragon[key(bd)] || []); m.has(i) ? m.delete(i) : m.add(i); me.paragon[key(bd)] = [...m]; changed(); }), glyphs),
     h("div", { className: "boards" }, st.boards.map((bd, k) => {
       const mine = new Set(me.paragon[key(bd)] || []), set = (l) => { me.paragon[key(bd)] = l; changed(); };
       return h("div", { className: "item" }, h("h3", {}, `${k + 1}. ${bd.n}`), h("p", { className: "small dim" }, [bd.g && "Glifo: " + bd.g, `${bd.nodes.filter((i) => mine.has(i)).length} de ${bd.nodes.length} pontos`].filter(Boolean).join(", ")),

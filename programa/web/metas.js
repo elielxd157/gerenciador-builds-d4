@@ -37,14 +37,26 @@ function sessionSync(who) {
   const changedNow = JSON.stringify({ ...s, last: undefined }) !== JSON.stringify({ ...JSON.parse(was), last: undefined });
   s.last = now; return changedNow ? hit : null;
 }
-function goalsBox(v) {
+// As metas de agora, com o botão de cada uma. Devolve também o que ficou de fora delas, para a tela não repetir
+function goalsBox(v, steps) {
   if (sessionSync(me)) persist(me);
-  const s = me.session; if (!s) return null;
-  const pct = CHAR.fit(Object.values(me.gear), v.gear).pct;
-  return h("section", { className: "goals" }, h("div", { className: "row" }, h("h3", { className: "grow" }, "Metas da sessão", h("span", { className: "small dim" }, ` desde ${dayOf(s.at) === dayOf(Date.now()) ? "as " + hourOf(s.at) : when(s.at)}`)),
-      h("button", { className: "quiet small", onclick: () => { me.session = null; changed(); } }, "Nova sessão")),
-    s.goals.length > 0 ? h("ol", {}, s.goals.map((g) => h("li", {}, h("div", { className: "goal" }, h("div", {}, h("b", {}, g.t), h("p", { className: "small dim" }, g.d)), h("span", { className: "gain", title: "Quanto isso aproxima seu equipamento da build" }, g.pct > 0 && `+${g.pct}%`),
-      h("button", { className: "quiet small", "aria-label": "Trocar a meta: " + g.t, onclick: () => { s.skip.push(g.key); s.goals = s.goals.filter((x) => x !== g); changed(); } }, "Trocar"))))) : h("p", { className: "small dim" }, s.skip.length ? "Você trocou todas as metas. Comece uma nova sessão para vê-las de novo." : "Nenhuma meta agora: tudo o que li já está como a build pede."),
-    h("p", { className: "small" }, `Equipamento: ${s.pct}% no começo, ${pct}% agora.`),
+  const s = me.session; if (!s) return { el: null, kinds: new Set(), rest: steps };
+  const pct = CHAR.fit(Object.values(me.gear), v.gear).pct, all = CHAR.goals(me.gear, looseOf(me, v.gear), v.gear, { n: 99 }), used = s.goals.map((g) => all.find((x) => x.key === g.key)?.step).filter(Boolean);
+  const same = (a, b) => a.kind === b.kind && a.slot === b.slot && a.item === b.item, rest = steps.filter((x) => !used.some((y) => same(x, y)));
+  const go = (k) => () => { ctab = k; if (k === "skills") myPath = true; draw(); };
+  const card = (g, i) => {
+    const step = all.find((x) => x.key === g.key)?.step, real = step && (steps.find((x) => same(x, step)) || step), [t, d, done] = real ? stepText(real) : [g.t, g.d];
+    return h("li", { className: "step" + (i ? "" : " first") }, disc(g.kind), h("div", { className: "grow" }, h("h3", {}, t), h("p", { className: "small dim" }, d), real && sourceLine(stepSource(me, real))),
+      h("div", { className: "acts" }, g.pct > 0 && h("span", { className: "gain", title: "Quanto isso aproxima seu equipamento da build" }, `+${g.pct}%`),
+        done ? h("button", { className: i ? "" : "primary", onclick: () => stepDone(real) }, done) : g.kind === "point" ? h("button", { onclick: go("skills") }, "Ver progressão") : g.kind === "board" ? h("button", { onclick: go("paragon") }, "Ver tabuleiros") : g.kind === "read" ? h("button", { onclick: go("gear") }, "Ver equipamento") : null,
+        h("button", { className: "quiet small ibtn", title: "Trocar esta meta por outra", "aria-label": "Trocar a meta: " + g.t, onclick: () => { s.skip.push(g.key); s.goals = s.goals.filter((x) => x !== g); changed(); } }, icon("again", 18))));
+  };
+  const up = pct - s.pct;
+  const el = h("section", { className: "goals" }, h("div", { className: "ready" }, h("b", { className: "pct" }, pct + "%"), h("div", { className: "grow" }, h("p", {}, `pronto para ${target(me).b.name}, ${v.name}`, up > 0 && h("span", { className: "gain" }, ` +${up}% nesta sessão`)), h("div", { className: "bar" }, h("i", { style: `width:${pct}%` })))),
+    stageBox(me),
+    h("div", { className: "row ghead" }, h("h3", { className: "sec grow" }, "Metas da sessão", h("span", { className: "small dim stage" }, `desde ${dayOf(s.at) === dayOf(Date.now()) ? "as " + hourOf(s.at) : when(s.at)}`)),
+      helpMark("As três coisas que mais aproximam você da build. Cada uma conta como feita quando eu leio a mudança no jogo.", "Imprimir, encantar ou temperar costuma prender o item à conta. Se preferir vender, faça isso antes."), h("button", { className: "quiet small", onclick: () => { me.session = null; changed(); } }, "Nova sessão")),
+    s.goals.length > 0 ? h("ol", { className: "steps" }, s.goals.map(card)) : h("p", { className: "dim" }, s.skip.length ? "Você trocou todas as metas. Comece uma nova sessão para vê-las de novo." : "Nenhuma meta agora: tudo o que li já está como a build pede."),
     s.done.length > 0 && h("ul", { className: "done" }, s.done.slice(-6).reverse().map((d) => h("li", {}, "✓ " + d.t, h("span", { className: "small dim" }, " às " + hourOf(d.at))))));
+  return { el, rest, kinds: new Set(s.goals.map((g) => g.kind)) };
 }
