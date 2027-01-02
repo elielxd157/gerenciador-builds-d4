@@ -84,7 +84,7 @@ function servesLater(b, v, it, slot) {
 }
 function qualityRows(who) {
   const { b, v } = target(who); if (!v || !Object.keys(v.gear).length) return null;
-  const mine = CHAR.align(who.gear, v.gear), steps = CHAR.plan(who.gear, who.bag, v.gear), list = [];
+  const mine = CHAR.align(who.gear, v.gear), steps = CHAR.plan(who.gear, looseOf(who, v.gear), v.gear), list = [];
   for (const [slot, w] of Object.entries(v.gear)) {
     const it = mine[slot]; if (!it || /^(charm|seal)/.test(slot)) continue;
     const c = CHAR.compare(it, w), mineSteps = steps.filter((s) => s.slot === slot), has = (k) => mineSteps.find((s) => s.kind === k), better = has("better");

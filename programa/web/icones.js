@@ -1,6 +1,7 @@
 "use strict";
 // Ícones de linha do menu e das abas, desenhados em 24 por 24.
 const ICONS = {
+  jour: "M5 21V4M5 4.500h13l-2.500 4 2.500 4H5M9 16.500l2 2 4-4", war: "M4 6l6 6M4 4v3.500L13 16l-2.500 2.500 2 2 3-3 3.500 3.500M20 4v3.500L16 11.500M20 4h-3.500L13 7.500M9 13.500l-2 2.500-3 3.500", pit: "M4 20h16M6 20V9l6-5 6 5v11M9.500 20v-6a2.500 2.500 0 0 1 5 0v6",
   now: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM15.6 8.4l-2.2 5-5 2.2 2.2-5Z", char: "M5 20v-8a7 7 0 0 1 14 0v8l-4-2v-4h-2v6h-2v-6H9v4Z", events: "M12 3c1 4 5.5 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2.500 1.300-3.800 2.300-4.800 0 2 .8 3 1.900 3C11.700 9 10.500 6.500 12 3Z",
   map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14M15 6v14", uniq: "M4 19h16M4.500 16 3 7l5 4 4-6 4 6 5-4-1.500 9Z", obol: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM9.500 9.500h5v5h-5Z", guides: "M12 6.500C10 4.500 7 4 3.500 4v14c3.500 0 6.500.5 8.500 2.500 2-2 5-2.500 8.500-2.500V4C17 4 14 4.500 12 6.500ZM12 6.500v14",
   help: "M8 5h11v11.500a3 3 0 0 1-3 3H5.500a2.500 2.500 0 0 0 2.500-2.500V6.500a2 2 0 0 0-4 0V9h4M11.500 9.500h4M11.500 13.500h4", city: "M3 20h18M5 20V11l3.500-3 3.500 3v9M12 20V9l3.500-5L19 9v11M8 20v-4h1.500v4M15 12h1M15 16h1", chat: "M4 5h16v11H10.500L6 20v-4H4Z",
@@ -16,7 +17,8 @@ const ICONS = {
 };
 const icon = (k, size = 22) => svg("svg", { class: "ico", viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true" }, svg("path", { d: ICONS[k] || ICONS.more }));
 // Medalhão com o desenho do tipo de passo
-const STEP_ICON = { town: "city", point: "skills", mech: "mech", board: "paragon", boss: "events", legion: "events", hell: "events", lair: "uniq", key: "uniq", obol: "obol", read: "watch", stage: "flag", build: "guides", swap: "swap", salvage: "smith", junk: "smith", quality: "smith", imprint: "occult", enchant: "occult", temper: "smith", plug: "jewel", empty: "watch", hunt: "hunt", better: "hunt" };
+const STEP_ICON = { town: "city", point: "skills", mech: "mech", board: "paragon", boss: "events", legion: "events", hell: "events", lair: "uniq", key: "uniq", obol: "obol", read: "watch", stage: "flag", build: "guides", swap: "swap", salvage: "smith", junk: "smith", quality: "smith", imprint: "occult", enchant: "occult", temper: "smith", plug: "jewel", empty: "watch", hunt: "hunt", better: "hunt",
+  "j-season": "jour", "j-smith": "smith", "j-tree": "notes", "j-gear": "gear", "j-merc": "merc", "j-war": "war", "j-hell": "events", "j-city": "city", "j-cube": "mech", "j-pit": "pit", "j-nmd": "pit", "j-lair": "uniq", "j-horde": "events", "j-boss": "events", "j-board": "paragon", "j-cap": "flag" };
 const disc = (kind) => h("span", { className: "disc" }, icon(STEP_ICON[kind] || "now", 22));
 // Menu "mais opções": guarda o que se usa pouco. Fecha ao escolher ou ao clicar fora
 function moreMenu(label, ...kids) { return h("details", { className: "more" }, h("summary", { "aria-label": label, title: label }, icon("more")), h("div", { className: "pop", onclick: (e) => { if (e.target.closest("button")) e.currentTarget.parentNode.open = false; } }, kids)); }

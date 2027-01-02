@@ -29,7 +29,7 @@ const plainDesc = (d, n) => POWER.text(d, n);
 const shorten = (t, n) => (t.length <= n ? t : t.slice(0, n).replace(/[\s,;:.]*\s\S*$/, "") + "…");
 const low = (t) => t[0].toLowerCase() + t.slice(1);
 
-const iaSteps = (who) => { const { v } = target(who); return v ? CHAR.plan(who.gear, who.bag, v.gear).filter((s) => s.kind !== "empty").slice(0, 8) : []; };
+const iaSteps = (who) => { const { v } = target(who); return v ? CHAR.plan(who.gear, looseOf(who, v.gear), v.gear).filter((s) => s.kind !== "empty").slice(0, 8) : []; };
 const iaStepLines = (who, l) => l.map((s, i) => { const [t, d] = stepText(s), src = stepSource(who, s); return `${i + 1}. ${t}. ${d}${src ? " " + src.t : ""}`; });
 const dots = (n) => `${n} ${n === 1 ? "ponto" : "pontos"}`;
 // O que ainda falta em uma peça, separado em afixo e têmpera

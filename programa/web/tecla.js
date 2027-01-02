@@ -38,20 +38,15 @@ function overMenu() {
 }
 const drawOver = () => { if (over.on) $("#over").replaceChildren(...overMenu()); };
 // ---------- rota ----------
-let routeSaid = "";
-function routeNow() {
-  const [a] = routeOver() ? routeLeft() : []; let title = "", text = "";
-  if (a) {
-    const n = mapRoute.order.length, k = keyPrefs.route; title = `Parada ${n - routeLeft().length + 1} de ${n}: ${spotName(a)}`;
-    text = [routeText(ROTA.leg(spotBy(mapRoute.at), a, wayGates())), spotLines(a).find((x) => x.startsWith("Área")), k && `${k}: feito. Shift+${k}: pular.`].filter(Boolean).join("\n");
-  }
-  const now = title && title + text + noticePrefs.corner; if (now !== routeSaid) { routeSaid = now; quietly(call("/api/notice", { method: "POST", body: JSON.stringify({ id: "rota", title, text, tone: "good", secs: 0, corner: noticePrefs.corner }) })); }
-  keysSet();
+function routeLines() {
+  const [a] = routeOver() ? routeLeft() : []; if (!a) return [];
+  const n = mapRoute.order.length, k = keyPrefs.route;
+  return [[`Parada ${n - routeLeft().length + 1} de ${n}: ${spotName(a)}`, routeText(ROTA.leg(spotBy(mapRoute.at), a, wayGates())), spotLines(a).find((x) => x.startsWith("Área")), k && `${k}: feito. Shift+${k}: pular.`].filter(Boolean).join("\n")];
 }
 function routeKey(k) {
   const [a] = routeLeft(); if (!a) return;
   if (k === "feito") mark(a); else if (routeLeft().length > 1) skipStop(); else return;
-  if (!mapRoute) quietly(notice("rotafim", "Rota terminada", "Não falta mais nada nela.", "good", { secs: 8, sound: true })); else routeNow();
+  if (!mapRoute) quietly(notice("rotafim", "Rota terminada", "Não falta mais nada nela.", "good", { secs: 8, sound: true })); else frameNow();
 }
 // ---------- escolher as teclas ----------
 function keysDialog() {
@@ -60,7 +55,7 @@ function keysDialog() {
     // Uma tecla faz uma coisa só: quem a usava fica com a que esta soltou
     const was = val(k), put = (q, x) => { if (q === "ask") { iaPrefs.key = x; saveIa(); iaKey(); } else keyPrefs[q] = x; };
     for (const q of Object.keys(all)) if (q !== k && v && val(q) === v) put(q, was);
-    put(k, v); saveKeys(); keyAsked = ""; routeNow(); drawOver(); keysDialog();
+    put(k, v); saveKeys(); keyAsked = ""; frameNow(); drawOver(); keysDialog();
   };
   dialog(h("div", { className: "stack" }, h("h2", {}, "Teclas no jogo"), h("p", { className: "small dim" }, "Só valem com o Diablo IV na frente. O jogo precisa estar em janela ou em tela cheia sem borda."),
     Object.entries(all).map(([k, t]) => h("label", { className: "row" }, h("span", { className: "grow" }, t), h("select", { "aria-label": t, onchange: (e) => set(k, e.target.value) }, [...KEYS, ""].map((x) => h("option", { value: x, selected: x === val(k) }, x || "Nenhuma"))))),

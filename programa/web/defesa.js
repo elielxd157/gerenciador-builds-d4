@@ -59,6 +59,6 @@
       used.add(next); return t.text + " " + next.text;
     });
   }
-  const api = { pair, ELEMENTS, NAME, line, piece, helps, total, resists, sheet };
+  const api = { num, pair, ELEMENTS, NAME, line, piece, helps, total, resists, sheet };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DEFENSE = api;
 })(typeof self !== "undefined" ? self : globalThis);

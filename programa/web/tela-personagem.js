@@ -260,7 +260,7 @@ function destination(it, v, take, bag) {
   const sel = h("select", { "aria-label": "Espaço" }, all.map((x) => h("option", { value: x, selected: x === best }, SLOTS[x])));
   return h("div", { className: "row dest" }, all.length > 1 && sel,
     h("button", { onclick: () => { take(); equip(it, all.length > 1 ? sel.value : all[0]); changed(); } }, bag ? "Equipar" : "Está equipado"),
-    !bag && h("button", { onclick: () => { take(); me.bag.push(it); changed(); } }, "Está no inventário"));
+    !bag && h("button", { onclick: () => { take(); me.bag.push(it); changed(); } }, "Está no inventário"), !bag && h("button", { onclick: () => toStash(me, [it]) }, "Está no baú"), bag && tryButton(it, v, me.bag));
 }
 // Colar ou peça do Talismã? O programa decide pelos bônus; aqui dá para corrigir
 function twinPick(it) {
@@ -310,8 +310,9 @@ function markBuild(b, v, mine) {
   save(b); draw(); toast(n === 1 ? "1 item marcado na build" : n + " itens marcados na build");
 }
 function myBag(b, v) {
-  if (!me.bag.length && !(cleaning && me.inbox.length)) return h("section", {}, undoBag?.id === me.id && !(cleaning = null) && cleanBox(), h("p", { className: "dim" }, "Nenhum item guardado. Leia um item e escolha Está no inventário."));
-  return h("section", {}, cleanBox(), !cleaning && h("div", { className: "gear" }, me.bag.map((it) => looseCard(me.bag, it, v, true))));
+  if (stashTab && !cleaning) return stashView(b, v);
+  if (!me.bag.length && !(cleaning && me.inbox.length)) return h("section", {}, h("div", { className: "row tools" }, bagTabs()), undoBag?.id === me.id && !(cleaning = null) && cleanBox(), h("p", { className: "dim" }, "Nenhum item guardado. Leia um item e escolha Está no inventário."));
+  return h("section", {}, !cleaning && h("div", { className: "row tools" }, bagTabs()), cleanBox(), !cleaning && h("div", { className: "gear" }, me.bag.map((it) => looseCard(me.bag, it, v, true))));
 }
 // ---------- assistente ----------
 const names = (l) => l.map((a) => a.t).join("; ");
@@ -321,7 +322,7 @@ const asks = (w) => (w.name.startsWith("Aspecto: ") ? "um item para receber o as
 function stepText(s) {
   const w = s.want, at = SLOTS[s.slot];
   switch (s.kind) {
-    case "swap": return s.by?.ups.length ? [`Equipe ${called(s.item)}`, `Está no seu inventário. Tem os mesmos afixos da build que o atual em ${at}, com números maiores: ${CHAR.rollList(s.by.ups)}.${typed(target().v.gear[s.slot], s.slot)}`, "Já equipei"] : [`Equipe ${called(s.item)}`, `Está no seu inventário e serve em ${at}: ${s.then.hits} de ${s.then.all} afixos${s.then.name ? " e o poder certo" : ""}. ${s.old ? `O atual, ${called(s.old)}, tem ${s.now.hits}.` : "Não há item lido nesse espaço."}${typed(target().v.gear[s.slot], s.slot)}`, "Já equipei"];
+    case "swap": return s.by?.ups.length ? [`Equipe ${called(s.item)}`, `Está ${whereIs(s.item)}. Tem os mesmos afixos da build que o atual em ${at}, com números maiores: ${CHAR.rollList(s.by.ups)}.${typed(target().v.gear[s.slot], s.slot)}`, "Já equipei"] : [`Equipe ${called(s.item)}`, `Está ${whereIs(s.item)} e serve em ${at}: ${s.then.hits} de ${s.then.all} afixos${s.then.name ? " e o poder certo" : ""}. ${s.old ? `O atual, ${called(s.old)}, tem ${s.now.hits}.` : "Não há item lido nesse espaço."}${typed(target().v.gear[s.slot], s.slot)}`, "Já equipei"];
     case "imprint": {
       const x = cxOf(w.name), has = cxHas(me, x), from = !has && x && cxDonor(me, x), n = w.name.replace(/^Aspecto: /, "");
       return [has ? `Você já pode imprimir o aspecto ${n}` : from ? `Desmanche ${called(from)} e imprima o aspecto ${n}` : `Imprima o aspecto ${n}`, `Em ${at}, no item ${called(s.item)}. Os afixos dele já servem. ${has ? "O aspecto está no seu Códice: faça no Ocultista." : from ? `${called(from)}, do seu inventário, tem esse aspecto: desmanche no Ferreiro para ele ir ao Códice, e depois vá ao Ocultista.` : "Faça no Ocultista, se você já tiver esse aspecto."}`, "Já imprimi"];
@@ -340,7 +341,7 @@ function stepDone(s) {
   if (s.kind === "swap") {
     // Um anel ou arma pode estar guardado em outro espaço da mesma família
     const at = (s.old && Object.keys(me.gear).find((k) => me.gear[k] === s.old)) || (me.gear[s.slot] ? CHAR.slotsOf(it.cat).find((k) => !me.gear[k]) : s.slot) || s.slot;
-    me.bag.splice(me.bag.indexOf(it), 1); equip(it, at);
+    dropLoose(me, it); equip(it, at);
   } else if (s.kind === "imprint") cxPut(me, s.want.name), Object.assign(it, { name: s.want.name, en: s.want.en, desc: s.want.desc, rarity: "legendary" });
   else if (s.kind === "enchant") it.affixes[it.affixes.indexOf(s.out)] = { ...s.miss, ga: false, ok: false, re: true };
   else if (s.kind === "temper") it.affixes.push(...s.miss.map((a) => ({ ...a, ga: false, ok: false })));
@@ -365,7 +366,7 @@ function assistant(b, v) {
   const np = nextPoint(b, v, me), nextSkill = np && h("div", { className: "read", id: "nextpt" }, h("div", { className: "row" }, h("span", { className: "grow" }, np.wait ? `Ponto de habilidade ao chegar no nível ${np.x.q}: ` : "Próximo ponto de habilidade: ", h("b", {}, pointText(np.x))), h("button", { onclick: () => { ctab = "skills"; myPath = true; draw(); } }, "Ver progressão")));
   if (!Object.keys(v.gear).length) return h("section", {}, nextSkill, mechBox(b, v), h("p", {}, "Esta variante não tem equipamento. Escolha outra variante ou build."), ranking);
 
-  const steps = CHAR.plan(me.gear, me.bag, v.gear), pct = CHAR.fit(Object.values(me.gear), v.gear).pct;
+  const steps = CHAR.plan(me.gear, looseOf(me, v.gear), v.gear), pct = CHAR.fit(Object.values(me.gear), v.gear).pct;
   const now = steps.filter((s) => s.rank >= 60), rest = steps.filter((s) => s.rank < 60), none = rest.filter((s) => s.kind === "empty");
   // Muitos espaços sem leitura viram um passo só
   const seek = none.length > 3 ? rest.filter((s) => s.kind !== "empty") : rest;

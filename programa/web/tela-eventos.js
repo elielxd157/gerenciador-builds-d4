@@ -29,18 +29,21 @@ function evNotice({ k, start }, now = Date.now()) {
 }
 // Contagem no canto da tela: os três próximos, ou só o que tem alarme e está chegando
 const evWanted = (k, start) => k !== "boss" || !noticePrefs.boss || noticePrefs.boss.includes(EVENTS.detail(k, start, evSeen).boss);
-let stripText = "", evGame = true;
-function stripNow() {
+let evGame = true;
+// Linhas de evento do quadro: { k, t }
+function stripLines() {
   const mode = noticePrefs.on && evGame ? noticePrefs.strip : "", now = Date.now(), sure = (r) => (r ? ", " + r : "");
   const line = (k, s) => { const d = EVENTS.detail(k, s.start, evSeen), left = Math.ceil(((s.on ? s.end : s.start) - now) / 6e4), t = left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")}` : left + " min", hell = k === "hell" || k === "hellx";
     return hell ? `Maré${k === "hell" ? ": " + regionName(d.regions[0]) : " da expansão" + sure(d.sure && regionName(d.regions[0]))}, ${s.on ? "acaba" : "começa"} em ${t}` : k === "boss" ? `${d.boss}: ${s.on ? "agora" : "em " + t}${sure(d.sure && regionName(d.regions[0]))}` : `Legião: ${s.on ? "agora" : "em " + t}${d.sure || d.extraSure ? ", " + [d.sure && d.sites[0], d.extraSure && d.extra].filter(Boolean).map(sitePlace).join(" e ") : ""}`; };
   const soon = () => Object.keys(EVENTS.KINDS).map((k) => { const l = noticePrefs.lead[k], start = EVENTS.next(k, now), was = EVENTS.last(k, now), one = (t) => noticePrefs.once.includes(k + t), far = (t) => Math.max(0, ...(evWanted(k, t) ? l : []), ...(one(t) ? [10] : []));
     // Começou há pouco: fica mais dois minutos, para dar tempo de olhar
     return far(was) && now - was < 12e4 ? { k, s: { on: k === "boss" || k === "legion", start: was, end: was } } : far(start) && start - now <= far(start) * 6e4 ? { k, s: { on: false, start } } : null; })
-    .filter(Boolean).sort((a, b) => a.s.start - b.s.start).map(({ k, s }) => (s.start <= now && !s.on ? line(k, { on: false, start: now }).replace("começa em 0 min", "começou agora") : line(k, s)));
-  const l = mode === "all" ? ["hell", "boss", "legion"].map((k) => line(k, EVENTS.status(k, now))) : mode ? soon() : [], text = l.join("\n"), sent = text && text + noticePrefs.corner;
-  if (sent === stripText) return;
-  stripText = sent; quietly(call("/api/notice", { method: "POST", body: JSON.stringify({ id: "eventos", title: !text ? "" : mode === "all" ? "Próximos eventos" : "Está chegando", text, tone: mode === "all" ? "" : "boss", secs: 0, corner: noticePrefs.corner }) }));
+    .filter(Boolean).sort((a, b) => a.s.start - b.s.start).map(({ k, s }) => ({ k, t: s.start <= now && !s.on ? line(k, { on: false, start: now }).replace("começa em 0 min", "começou agora") : line(k, s) }));
+  const all = () => ["hell", "boss", "legion"].map((k) => ({ k, t: line(k, EVENTS.status(k, now)) })); if (mode === "all") return all(); if (!mode) return [];
+  const l = soon(); if (l.length || mode !== "next") return l;
+  // Nada chegando: o que começa primeiro entre os que têm alarme ligado
+  const on = Object.keys(noticePrefs.lead).filter((k) => noticePrefs.lead[k].length), k = (on.length ? on : ["hell", "boss", "legion"]).sort((a, b) => EVENTS.next(a, now) - EVENTS.next(b, now))[0];
+  return [{ k, t: line(k, { on: false, start: EVENTS.next(k, now) }) }];
 }
 // Toca, fala e mostra um alarme. Com o programa na frente, o som sai do mesmo jeito
 async function evAlarm(x, now) {
@@ -58,17 +61,17 @@ async function evTick() {
   // Um som de cada vez, quando dois eventos caem na mesma hora
   if (p.on && evGame) (async () => { for (const x of list.filter((q) => p.once.includes(q.k + q.start) || evWanted(q.k, q.start))) { await evAlarm(x, now); if (list.length > 1) await new Promise((r) => setTimeout(r, 2500)); } })().catch((e) => console.error(e));
   const old = p.once.filter((x) => +x.replace(/\D+/, "") > now - 6e5); if (old.length !== p.once.length) { p.once = old; saveNotice(); }
-  stripNow(); routeNow();
+  frameNow();
   const s = EVENTS.status("boss", now), b = $("#bEvents small"); if (b) b.textContent = s.on ? "Chefe mundial agora" : "Chefe em " + EVENTS.span(Math.ceil((s.start - now) / 6e4) * 6e4).replace(" 00 s", "");
 }
 // O sino de um evento da lista: avisa 10 minutos antes e na hora, mesmo com os alarmes desse tipo desligados
 function evBell(x) {
   const id = x.k + x.start, on = noticePrefs.once.includes(id), t = on ? "Tirar o alarme deste evento" : "Avisar deste evento, 10 min antes e na hora";
-  return h("button", { className: "bell", "aria-pressed": String(on), title: t, "aria-label": t, onclick: () => { noticePrefs.once = on ? noticePrefs.once.filter((q) => q !== id) : [...noticePrefs.once, id]; saveNotice(); stripNow(); drawEvents(); } }, icon("bell", 18));
+  return h("button", { className: "bell", "aria-pressed": String(on), title: t, "aria-label": t, onclick: () => { noticePrefs.once = on ? noticePrefs.once.filter((q) => q !== id) : [...noticePrefs.once, id]; saveNotice(); frameNow(); drawEvents(); } }, icon("bell", 18));
 }
 function markSeen(k, start, v) {
   const m = (evSeen[k] ||= {}); if (!v) delete m[start]; else m[start] = v;
-  evSeen = EVENTS.prune(evSeen, Date.now()); localStorage.eventosVistos = JSON.stringify(evSeen); stripNow(); if (eventsOn) drawEvents();
+  evSeen = EVENTS.prune(evSeen, Date.now()); localStorage.eventosVistos = JSON.stringify(evSeen); frameNow(); if (eventsOn) drawEvents();
 }
 // Os dois lugares da Legião, o comum e o da expansão, são guardados juntos
 function seeLegion(start, part) {

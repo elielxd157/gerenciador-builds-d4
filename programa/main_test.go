@@ -375,6 +375,14 @@ func TestAvisos(t *testing.T) {
 	if l := n.live(now.Add(6*time.Second), true); len(l) != 0 {
 		t.Fatalf("vencidos: %+v", l)
 	}
+	n.put(notice{ID: "quadro", Rows: []noticeRow{{"Ponto", strings.Repeat("a", 400), "ia"}}, Size: 9}, now)
+	if l := n.live(now, true); len(l) < 1 || l[0].ID != "quadro" || len([]rune(l[0].Rows[0].Text)) != 261 || l[0].Size != 1.6 {
+		t.Fatalf("quadro: %+v", l)
+	}
+	n.put(notice{ID: "quadro"}, now)
+	if l := n.live(now.Add(6*time.Second), true); len(l) != 0 {
+		t.Fatalf("quadro sem linhas sai: %+v", l)
+	}
 	in := image.Rect(100, 50, 1100, 850)
 	if p := cornerAt("tl", in, image.Pt(300, 100), 10); p != image.Pt(110, 60) {
 		t.Fatal(p)

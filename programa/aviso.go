@@ -12,14 +12,23 @@ import (
 // Avisos por cima do jogo: uma janelinha que não recebe cliques nem rouba o teclado.
 // Só desenha por cima da tela, não toca no jogo.
 type notice struct {
-	ID     string `json:"id"` // um aviso novo com o mesmo id toma o lugar do antigo
-	Title  string `json:"title"`
-	Text   string `json:"text"`
-	Tone   string `json:"tone"`
-	Secs   int    `json:"secs"`   // 0: fica até mandar tirar, só com o jogo na frente
-	Corner string `json:"corner"` // tl, tr, bl, br
-	Sound  bool   `json:"sound"`
+	ID     string      `json:"id"` // um aviso novo com o mesmo id toma o lugar do antigo
+	Title  string      `json:"title"`
+	Text   string      `json:"text"`
+	Tone   string      `json:"tone"`
+	Secs   int         `json:"secs"`   // 0: fica até mandar tirar, só com o jogo na frente
+	Corner string      `json:"corner"` // tl, tr, bl, br
+	Sound  bool        `json:"sound"`
+	Size   float64     `json:"size"` // tamanho da letra: 1 é o normal
+	Rows   []noticeRow `json:"rows"` // linhas do quadro, no lugar do título e do texto
 	until  time.Time
+}
+
+// noticeRow é uma linha do quadro: o assunto, em cor, e o que fazer.
+type noticeRow struct {
+	Label string `json:"k"`
+	Text  string `json:"t"`
+	Tone  string `json:"c"`
 }
 
 type noticeList struct {
@@ -47,7 +56,7 @@ func (n *noticeList) put(x notice, now time.Time) {
 		}
 	}
 	n.l = keep
-	if x.Title == "" && x.Text == "" {
+	if x.Title == "" && x.Text == "" && len(x.Rows) == 0 {
 		return
 	}
 	size := 400
@@ -55,6 +64,14 @@ func (n *noticeList) put(x notice, now time.Time) {
 		size = 900
 	}
 	x.Title, x.Text = cut(x.Title, 90), cut(x.Text, size)
+	x.Rows = x.Rows[:min(len(x.Rows), 7)]
+	for i, r := range x.Rows {
+		x.Rows[i].Label, x.Rows[i].Text = cut(r.Label, 14), cut(r.Text, 260)
+	}
+	if !(x.Size >= 1) { // também o que não é número
+		x.Size = 1
+	}
+	x.Size = min(x.Size, 1.6)
 	if x.Secs > 0 {
 		x.until = now.Add(time.Duration(min(x.Secs, 120)) * time.Second)
 	}

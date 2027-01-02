@@ -22,7 +22,7 @@ function sessionSync(who) {
   if (!s || s.stage !== v.id || now - s.last > SESSION_GAP) s = who.session = { at: now, stage: v.id, pct: CHAR.fit(Object.values(who.gear), v.gear).pct, seen: Object.keys(who.gear), goals: [], skip: [], done: [] };
   // Peça lida pela primeira vez já estava em uso: entra na conta do começo
   for (const k of Object.keys(who.gear)) if (!s.seen.includes(k)) { const rest = Object.entries(who.gear).filter(([x]) => x !== k && s.seen.includes(x)).map(([, x]) => x); s.pct += CHAR.fit([...rest, who.gear[k]], v.gear).pct - CHAR.fit(rest, v.gear).pct; s.seen.push(k); }
-  const point = pointNow(b, v, who), all = CHAR.goals(who.gear, who.bag, v.gear, { point: point && point.i !== Infinity && !point.wait ? point : null, board: boardNow(who, v), n: 99 });
+  const point = pointNow(b, v, who), all = CHAR.goals(who.gear, looseOf(who, v.gear), v.gear, { point: point && point.i !== Infinity && !point.wait ? point : null, board: boardNow(who, v), n: 99 });
   const hit = [], keep = [];
   for (const g of s.goals) {
     if (CHAR.goalDone(g, who.gear, v.gear, { point, nodes: nodesOf(who, v) })) { hit.push(g); s.done.push({ t: g.t, at: now }); continue; }

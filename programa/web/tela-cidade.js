@@ -15,7 +15,7 @@ function citySalvage(who) {
 }
 function cityTasks(who) {
   const { v } = target(who); if (!v || !Object.keys(v.gear).length) return [];
-  const steps = CHAR.plan(who.gear, who.bag, v.gear), mine = CHAR.align(who.gear, v.gear), out = [], junk = who === me ? cleanRows().filter((r) => ["none", "dup"].includes(r.kind) && who.bag.includes(r.it)).map((r) => r.it) : [];
+  const steps = CHAR.plan(who.gear, looseOf(who, v.gear), v.gear), mine = CHAR.align(who.gear, v.gear), out = [], junk = who === me ? cleanRows().filter((r) => ["none", "dup"].includes(r.kind) && who.bag.includes(r.it)).map((r) => r.it) : [];
   const gold = citySalvage(who).filter((t) => !steps.some((s) => s.kind === "swap" && s.item === t.it)), loose = junk.filter((it) => !gold.some((t) => t.it === it));
   out.push(...steps.filter((s) => s.kind === "swap"), ...gold);
   if (loose.length) out.push({ kind: "junk", list: loose });

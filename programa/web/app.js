@@ -38,7 +38,7 @@ async function write(b) {
 function save(b = cur) {
   if (b === preview) return; // prévia só vai para o disco quando a pessoa salva
   b.updated = Date.now();
-  if (chars.includes(b)) { track(b); stageTell(b); for (const g of sessionSync(b) || []) if (noticePrefs.goal) quietly(notice("meta", "Meta cumprida", g.t, "good")); }
+  if (chars.includes(b)) { track(b); stageTell(b); jourSync(b); for (const g of sessionSync(b) || []) if (noticePrefs.goal) quietly(notice("meta", "Meta cumprida", g.t, "good")); if (b === me) frameNow(); }
   persist(b);
 }
 function persist(b) {
@@ -54,7 +54,7 @@ function add(b) { builds.push(b); open(b); save(b); startBuild(b); }
 let guidesOn = false, charOn = false, preview = null;
 // Telas de consulta: "now", "map", "uniq", "obol" ou "cmp"
 let tool = "";
-const TOOLS = { now: ["#bNow", () => drawNow()], map: ["#bMap", () => drawMap()], uniq: ["#bUniq", () => drawUniques()], obol: ["#bObol", () => drawObol()], cmp: ["#bCmp", () => drawCompare()], site: ["#bSite", () => drawSite()] };
+const TOOLS = { now: ["#bNow", () => drawNow()], map: ["#bMap", () => drawMap()], uniq: ["#bUniq", () => drawUniques()], obol: ["#bObol", () => drawObol()], cmp: ["#bCmp", () => drawCompare()], jour: ["#bJour", () => drawJour()], site: ["#bSite", () => drawSite()] };
 function goTool(k) { guidesOn = charOn = eventsOn = false; preview = null; tool = k; draw(); $("#main").scrollTop = 0; }
 function open(b) { cur = b; guidesOn = charOn = eventsOn = false; tool = ""; if (b !== preview) preview = null; if (b && b !== preview && closedSites.has(b.source)) toggleSite(b.source); tab = "gear"; step = {}; if (b && !preview) localStorage.last = b.id; fillLists(); draw(); }
 const variant = () => cur.variants[cur.active] || cur.variants[0];
@@ -476,11 +476,11 @@ document.addEventListener("click", (e) => {
   call("/api/open?url=" + encodeURIComponent(a.href), { method: "POST" }).catch((x) => toast(x.message));
 });
 for (const b of document.querySelectorAll("#side [data-i]")) b.prepend(icon(b.dataset.i, 20)); $("#bWatch").onclick = toggleWatch;
-$("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bSite").onclick = () => goTool("site"); siteStart(); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bCmp").onclick = () => showCompare(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
-$("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; $("#bKeys").onclick = keysDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
+$("#bImport").onclick = importDialog; $("#bGuides").onclick = () => showGuides(); $("#bChar").onclick = showChar; $("#bEvents").onclick = showEvents; $("#bMap").onclick = () => showMap(); $("#bNow").onclick = () => goTool("now"); $("#bSite").onclick = () => goTool("site"); siteStart(); $("#bUniq").onclick = () => showUniques(); $("#bObol").onclick = () => showObol(); $("#bJour").onclick = showJour; $("#bCmp").onclick = () => showCompare(); $("#bNew").onclick = newDialog; $("#q").oninput = drawList;
+$("#ver").onclick = versionDialog; $("#bReport").onclick = reportDialog; $("#bKeys").onclick = keysDialog; $("#bText").onclick = textDialog; lookUpdate(true); window.addEventListener("focus", () => lookUpdate()); setInterval(() => lookUpdate(true), 18e5);
 (async () => {
   try {
-    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); } chars.forEach((c) => { const asks4 = (c.trade?.buy || []).filter((x) => D4.main4(x.want, x.slot)).length; if (CHAR.recast(c, index()) || asks4) save(c); }); builds.forEach((b) => { if (D4.trim4(b)) persist(b); }); baseline(chars);
+    let marks; [cat, builds, chars, marks] = await Promise.all([fetch("catalog.json").then((r) => r.json()), call("/api/builds").then((r) => r.json()), call("/api/chars").then((r) => r.json()), call("/api/marks").then((r) => r.json())]); { const k = marks.find((x) => x.id === MARKS); setMarks(k?.feito); setRead(k?.lido); setJour(marks.find((x) => x.id === JOUR)); setStash(marks.find((x) => x.id === STASHDOC)); setAsked(marks.find((x) => x.id === SEENDOC)); } chars.forEach((c) => { const asks4 = (c.trade?.buy || []).filter((x) => D4.main4(x.want, x.slot)).length; if (CHAR.recast(c, index()) || asks4) save(c); }); builds.forEach((b) => { if (D4.trim4(b)) persist(b); }); baseline(chars);
     evTick(); setInterval(evTick, 5000); keysHear(); quietly(lookData()); setInterval(() => quietly(lookData()), 36e5);
     // Atrás do jogo, nada fica se mexendo: desenhar à toa ocupa a placa de vídeo
     const still = (on) => () => document.documentElement.classList.toggle("still", on);

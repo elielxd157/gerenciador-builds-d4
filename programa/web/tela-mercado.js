@@ -38,6 +38,7 @@ function siteSays(raw) {
       let it = null; try { it = LISTING.read(rows, index()); } catch (e) { console.error(e); }
       site.cards.delete(c.i); site.cards.set(c.i, { rows, it, u: LISTING.isOurs(c.u) ? c.u : "" });
     }
+    sawPrices(list.map((c) => site.cards.get(c.i)?.it).filter(Boolean));
     while (site.cards.size > 400) site.cards.delete(site.cards.keys().next().value);
     siteMarks(list.map((c) => c.i)); if (list.some((c) => c.i === site.on) || was !== [site.seen > 0, site.pt].join()) sitePane(); return;
   }
@@ -62,7 +63,7 @@ function siteMarks(ids = [...site.cards.keys()]) {
 function siteWants(v) {
   if (!me || !v) return [];
   const buy = trade().buy.filter((x) => ofStage(x, v)), key = (x) => x.slot + (x.want.en || x.want.name), have = new Set(buy.map(key));
-  const more = CHAR.plan(me.gear, me.bag, v.gear).filter((s) => ["hunt", "better", "empty"].includes(s.kind) && s.want.rarity !== "mythic" && !have.has(key(s))).map((s) => ({ slot: s.slot, want: s.want }));
+  const more = CHAR.plan(me.gear, looseOf(me, v.gear), v.gear).filter((s) => ["hunt", "better", "empty"].includes(s.kind) && s.want.rarity !== "mythic" && !have.has(key(s))).map((s) => ({ slot: s.slot, want: s.want }));
   const order = Object.keys(SLOTS); return [...buy, ...more].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
 }
 const wantTitle = (w) => (CHAR.isUnique(w) ? w.name : w.rarity === "common" ? `${w.type || "Item"}, raro ou lendário` : "Item lendário");
@@ -97,9 +98,9 @@ function siteOffer(v) {
   const c = site.cards.get(site.on); if (!c) return h("p", { className: "small dim hint" }, site.seen > 0 && ![...site.cards.values()].some((x) => x.it) ? "Vi anúncios nesta página, mas não consegui ler nenhum. Clique em Relatar problema." : "Pare o mouse em um anúncio para comparar com o que você usa.");
   if (!c.it) return h("p", { className: "small dim hint" }, "Não consegui ler este anúncio. Recorte com Win+Shift+S e cole em Meu personagem, aba Comércio.");
   const it = c.it, j = siteJudge(it), o = it.offer;
-  return h("article", { className: "item q-" + it.rarity }, j && h("p", { className: "sjudge " + j.c }, j.word), title(it), affixList(it), j?.text && h("p", { className: "small" }, j.text),
+  return h("article", { className: "item q-" + it.rarity }, j && h("p", { className: "sjudge " + j.c }, j.word), title(it), affixList(it), j?.text && h("p", { className: "small" }, j.text), worthJudge(it),
     h("div", { className: "row dest" }, h("span", { className: "grow" }, o.ask ? [h("span", { className: "small dim" }, "Preço "), h("b", {}, CHAR.goldText(o.ask))] : h("span", { className: "small dim" }, o.offers ? "Aceita propostas" : "Preço: veja no anúncio")),
-      me && h("button", { onclick: () => closeDeal("buy", called(it), o.ask, () => { const { offer, ...own } = structuredClone(it); me.bag.push(own); const x = trade().buy.find((y) => sameWant(y, site.pick)); if (x && CHAR.slotsOf(it.cat).includes(x.slot)) trade().buy = trade().buy.filter((y) => y !== x); }) }, "Comprei")));
+      me && tryButton(it, v), me && h("button", { onclick: () => closeDeal("buy", called(it), o.ask, () => { const { offer, ...own } = structuredClone(it); me.bag.push(own); const x = trade().buy.find((y) => sameWant(y, site.pick)); if (x && CHAR.slotsOf(it.cat).includes(x.slot)) trade().buy = trade().buy.filter((y) => y !== x); }) }, "Comprei")));
 }
 function siteList(v) {
   if (!me || !v) return h("p", { className: "small dim hint" }, "Crie o seu personagem e escolha a build que você segue para ver o que procurar e comparar os anúncios. ", h("button", { className: "quiet small", onclick: showChar }, "Meu personagem"));

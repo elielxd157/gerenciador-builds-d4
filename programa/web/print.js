@@ -217,8 +217,10 @@
     if (f && mouse && (mouse === "bag") !== (at === "bag")) at = ""; // moldura e mouse discordam: não arrisca
     // Com duas descrições abertas, a do quadrado apontado é a que encosta nele; a outra é a da comparação
     const near = !f || items.length < 2 ? items : [[...items].sort((a, b) => Math.abs(f.x - a.x0 - a.wide) - Math.abs(f.x - b.x0 - b.wide))[0]];
+    // Longe do painel da direita: a peça pode ser do baú, que abre à esquerda. Sem o mouse, vale não haver moldura no painel
+    const far = m ? (m.right * 1080) / H > 690 : !f;
     for (const i of items) {
-      i.tab = at === "amulet" ? "amulet" : /^(charm|seal)/.test(at) ? "charm" : tab;
+      i.far = far; i.tab = at === "amulet" ? "amulet" : /^(charm|seal)/.test(at) ? "charm" : tab;
       if (near.includes(i) && (near.length === 1 || i.eq === (at !== "bag"))) { i.at = at; if (f && at === "bag") i.look = f.look; }
     }
   }

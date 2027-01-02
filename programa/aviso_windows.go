@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"runtime"
 	"sync"
@@ -72,7 +73,9 @@ type card struct {
 	n           notice
 	box         rect
 	title, text rect
+	rows        []cardRow
 }
+type cardRow struct{ label, text rect }
 
 var overlay struct {
 	once  sync.Once
@@ -148,10 +151,12 @@ func layout() {
 		game = image.Rect(0, 0, int(sw), int(sh))
 	}
 	k := min(3, max(0.8, float64(game.Dy())/1080))
-	key := game.String()
+	key, size := game.String(), 1.0
 	for _, n := range list {
-		key += "|" + n.ID + n.Title + n.Text + n.Tone + n.Corner
+		key += fmt.Sprint("|", n.ID, n.Title, n.Text, n.Tone, n.Corner, n.Size, n.Rows)
+		size = max(size, n.Size)
 	}
+	k *= size
 	if key == overlay.last && overlay.shown {
 		setPos.Call(overlay.hwnd, ^uintptr(0), 0, 0, 0, 0, 0x13) // continua por cima
 		return
@@ -160,11 +165,29 @@ func layout() {
 	px := func(v float64) int32 { return int32(v*k + 0.5) }
 	w := px(390)
 	dc, _, _ := getDC.Call(overlay.hwnd)
-	bold, plain := noticeFont(17*k, true), noticeFont(15.5*k, false)
+	bold, plain, small := noticeFont(17*k, true), noticeFont(15.5*k, false), noticeFont(14*k, true)
 	overlay.cards = overlay.cards[:0]
 	y := int32(0)
 	for _, n := range list {
 		c := card{n: n}
+		if len(n.Rows) > 0 {
+			at := y + px(8)
+			for _, r := range n.Rows {
+				row := cardRow{rect{px(14), at + px(1), px(100), 0}, rect{px(102), at, w - px(12), 0}}
+				old, _, _ := selectObj.Call(dc, small)
+				textOut(dc, r.Label, &row.label, true)
+				selectObj.Call(dc, plain)
+				textOut(dc, r.Text, &row.text, true)
+				selectObj.Call(dc, old)
+				row.label.r, row.text.r = px(100), w-px(12)
+				at = max(row.label.b, row.text.b) + px(5)
+				c.rows = append(c.rows, row)
+			}
+			c.box = rect{0, y, w, at + px(4)}
+			y = c.box.b + px(8)
+			overlay.cards = append(overlay.cards, c)
+			continue
+		}
 		c.title = rect{px(16), y + px(9), w - px(12), 0}
 		old, _, _ := selectObj.Call(dc, bold)
 		textOut(dc, n.Title, &c.title, true)
@@ -179,10 +202,11 @@ func layout() {
 	}
 	deleteObj.Call(bold)
 	deleteObj.Call(plain)
+	deleteObj.Call(small)
 	releaseDC.Call(overlay.hwnd, dc)
-	size := image.Pt(int(w), int(y-px(8)))
-	at := cornerAt(list[len(list)-1].Corner, game, size, int(px(18)))
-	setPos.Call(overlay.hwnd, ^uintptr(0), uintptr(at.X), uintptr(at.Y), uintptr(size.X), uintptr(size.Y), 0x50) // sem ativar, mostrar
+	box := image.Pt(int(w), int(y-px(8)))
+	at := cornerAt(list[len(list)-1].Corner, game, box, int(18*k/size+0.5))
+	setPos.Call(overlay.hwnd, ^uintptr(0), uintptr(at.X), uintptr(at.Y), uintptr(box.X), uintptr(box.Y), 0x50) // sem ativar, mostrar
 	overlay.shown = true
 	invalidate.Call(overlay.hwnd, 0, 1)
 }
@@ -202,7 +226,7 @@ func paint(hwnd uintptr) {
 	setBkMode.Call(dc, 1)
 	k := overlay.k
 	px := func(v float64) int32 { return int32(v*k + 0.5) }
-	bold, plain := noticeFont(17*k, true), noticeFont(15.5*k, false)
+	bold, plain, small := noticeFont(17*k, true), noticeFont(15.5*k, false), noticeFont(14*k, true)
 	for _, c := range overlay.cards {
 		tone, ok := tones[c.n.Tone]
 		if !ok {
@@ -213,6 +237,22 @@ func paint(hwnd uintptr) {
 		in = rect{in.l + 1, in.t + 1, in.r - 1, in.b - 1}
 		fill(in, 0x101214)
 		fill(rect{c.box.l, c.box.t, c.box.l + px(4), c.box.b}, tone)
+		for i, r := range c.rows {
+			label, ok := tones[c.n.Rows[i].Tone]
+			if !ok {
+				label = 0x9CA6B0
+			}
+			old, _, _ := selectObj.Call(dc, small)
+			setColor.Call(dc, uintptr(label))
+			textOut(dc, c.n.Rows[i].Label, &r.label, false)
+			selectObj.Call(dc, plain)
+			setColor.Call(dc, 0xDAE5EC)
+			textOut(dc, c.n.Rows[i].Text, &r.text, false)
+			selectObj.Call(dc, old)
+		}
+		if len(c.rows) > 0 {
+			continue
+		}
 		old, _, _ := selectObj.Call(dc, bold)
 		setColor.Call(dc, uintptr(tone))
 		textOut(dc, c.n.Title, &c.title, false)
@@ -223,6 +263,7 @@ func paint(hwnd uintptr) {
 	}
 	deleteObj.Call(bold)
 	deleteObj.Call(plain)
+	deleteObj.Call(small)
 }
 
 func noticeProc(hwnd, msg, w, l uintptr) uintptr {

@@ -104,7 +104,7 @@ func main() {
 }
 
 // Os mesmos nomes de dataFiles, em dados.go. dados_test.go confere.
-var dataFiles = []string{"temporada.js", "eventos-dados.js", "unicos-dados.js", "curiosidades-dados.js", "pontos-dados.js", "mapa-dados.js", "filtro-dados.js", "conjuntos-dados.js", "catalog.json"}
+var dataFiles = []string{"temporada.js", "eventos-dados.js", "unicos-dados.js", "curiosidades-dados.js", "jornada-dados.js", "pontos-dados.js", "mapa-dados.js", "filtro-dados.js", "conjuntos-dados.js", "catalog.json"}
 
 const dataFormat = 1
 

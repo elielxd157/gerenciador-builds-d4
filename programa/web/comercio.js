@@ -42,7 +42,7 @@ function tradeView(b, v) {
 
   // ---- comprar
   const key = (w) => w.en || w.name, now = t.buy.filter((x) => ofStage(x, v)), other = t.buy.filter((x) => !ofStage(x, v)), listed = new Set(now.map((x) => x.slot + key(x.want)));
-  const ideas = v ? CHAR.plan(me.gear, me.bag, v.gear).filter((s) => ["hunt", "better", "empty"].includes(s.kind) && s.want.rarity !== "mythic" && !listed.has(s.slot + key(s.want))) : [];
+  const ideas = v ? CHAR.plan(me.gear, looseOf(me, v.gear), v.gear).filter((s) => ["hunt", "better", "empty"].includes(s.kind) && s.want.rarity !== "mythic" && !listed.has(s.slot + key(s.want))) : [];
   const wantName = (w) => (CHAR.isUnique(w) ? w.name : w.rarity === "common" ? `${w.type || "Item"}, raro ou lendário` : "Item lendário");
   const buyCard = (x) => {
     const drop = () => { t.buy = t.buy.filter((y) => y !== x); };
@@ -68,12 +68,12 @@ function tradeView(b, v) {
   const bag = me.bag.map((it) => { const way = CHAR.helps(it, me.gear, wants); return { it, way, keep: way === "up" }; }), out = bag.filter((x) => x.it.sale), rest = bag.filter((x) => !x.it.sale).sort((a, z) => ["", "look", "up"].indexOf(a.way) - ["", "look", "up"].indexOf(z.way));
   const sell = h("div", {}, h("h3", { className: "sec" }, "Quero vender"),
     out.length ? h("div", { className: "gear" }, out.map(({ it, keep }) => h("article", { className: "item q-" + it.rarity }, title(it), affixList(it), tradeWarning(it), keep && h("p", { className: "small warn" }, "Este item ajuda em uma das suas builds."),
-      h("label", { className: "row dest" }, h("span", { className: "small dim" }, "Preço"), goldInput(it.price, (n) => { it.price = n; save(me); }, "Preço em ouro")),
+      h("label", { className: "row dest" }, h("span", { className: "small dim" }, "Preço"), goldInput(it.price, (n) => { it.price = n; save(me); }, "Preço em ouro")), worthLine(it, (n) => { it.price = n; changed(); }),
       h("div", { className: "row dest" }, h("button", { onclick: () => copy(CHAR.sellAd(it, it.price), "Anúncio copiado, em inglês") }, "Copiar anúncio"),
         h("button", { onclick: () => closeDeal("sell", it.name, it.price, () => { me.bag = me.bag.filter((y) => y !== it); }) }, "Vendi"), h("button", { className: "quiet small", onclick: () => { delete it.sale; changed(); } }, "Não vender")))))
       : h("p", { className: "dim" }, "Nada à venda ainda."),
     rest.length ? h("details", { style: "margin-top:12px", open: folds.rest, ontoggle: (e) => { folds.rest = e.target.open; } }, h("summary", {}, `Itens do inventário (${rest.length})`), h("table", {}, h("tbody", {}, rest.map(({ it, keep, way }) => h("tr", {}, h("td", {}, called(it)),
-      h("td", { className: "small dim" }, !wants.length ? "Sem build para comparar" : keep ? "Ajuda em uma build sua" : way ? "Empata com o seu: compare antes" : "Não melhora nenhuma build sua"), h("td", { style: "text-align:right" }, h("button", { className: "quiet small", onclick: () => { it.sale = true; changed(); } }, "Quero vender")))))))
+      h("td", { className: "small dim" }, !wants.length ? "Sem build para comparar" : keep ? "Ajuda em uma build sua" : way ? "Empata com o seu: compare antes" : "Não melhora nenhuma build sua", worthShort(it) && h("b", {}, " · " + worthShort(it))), h("td", { style: "text-align:right" }, h("button", { className: "quiet small", onclick: () => { it.sale = true; changed(); } }, "Quero vender")))))))
       : !out.length && h("p", { className: "small dim" }, "Leia os itens do seu inventário para escolher o que vender."));
 
   // ---- histórico
@@ -85,7 +85,7 @@ function tradeView(b, v) {
   const offerCards = offers.length > 0 && h("div", { className: "inbox" }, h("h3", {}, "Anúncios lidos"), h("div", { className: "gear" }, offers.map((it) => {
     const drop = () => { offers = offers.filter((x) => x !== it); };
     return h("article", { className: "item q-" + it.rarity }, title(it), affixList(it), verdict(it, v), !v && h("p", { className: "small dim" }, "Escolha uma build acima para comparar."), tradeWarning(it),
-      h("div", { className: "row dest" }, h("button", { onclick: () => closeDeal("buy", it.name, 0, () => { drop(); me.bag.push(it); }) }, "Comprei"), h("button", { className: "quiet small", onclick: () => { drop(); draw(); } }, "Dispensar")));
+      h("div", { className: "row dest" }, h("button", { onclick: () => closeDeal("buy", it.name, 0, () => { drop(); me.bag.push(it); }) }, "Comprei"), tryButton(it, v), h("button", { className: "quiet small", onclick: () => { drop(); draw(); } }, "Dispensar")));
   })));
   return h("section", {}, site, offerCards, buy, sell, log, h("p", { className: "small dim", style: "margin-top:22px" }, "Troque só por ouro e itens do jogo. Comprar ou vender por dinheiro real viola as regras da Blizzard."));
 }

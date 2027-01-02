@@ -11,7 +11,7 @@ function obolPick(who, v) {
   return { r, slots: l.map((o) => SRC_KIND[o.slot]), names: r.hits.map((i) => aspectBy(i)?.p).filter(Boolean), ids: ok.map(obolId), total: ok.length };
 }
 function nowContext(who, t) {
-  const { b, v } = target(who), np = v && nextPoint(b, v, who), plan = v ? CHAR.plan(who.gear, who.bag, v.gear) : [], top = v && bossRank(who)[0], gear = v && Object.keys(v.gear).length, bd = v && boardNow(who, v);
+  const { b, v } = target(who), np = v && nextPoint(b, v, who), plan = v ? CHAR.plan(who.gear, looseOf(who, v.gear), v.gear) : [], top = v && bossRank(who)[0], gear = v && Object.keys(v.gear).length, bd = v && boardNow(who, v);
   return { now: t, level: who.level || 0, stage: stageNow(who), target: !!v, nothing: !!gear && !Object.keys(who.gear).length, point: np && !np.wait ? np.x : null, next: np?.wait ? np.x : null, steps: plan.filter((s) => s.rank >= 60), town: v ? cityShort(who) : null, empty: plan.filter((s) => s.kind === "empty").map((s) => s.slot), board: bd, mech: v && mechTodo(b, v, who),
     boss: top ? { b: top.b, gives: top.hits, key: top.b.key, cost: DIARY.COST[top.b.key], have: DIARY.have(who, top.b.key) } : null, obol: obolPick(who, v), ev: nowEvents(t) };
 }

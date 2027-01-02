@@ -14,12 +14,12 @@ Se o Windows avisar que o programa é desconhecido, clique em **Mais informaçõ
 ## O que ele faz
 
 - Traz builds do Maxroll e mostra os itens, as habilidades e a excelência como no jogo. Também compara duas builds.
-- Abre o diablo.trade na própria janela e mostra quais anúncios melhoram a sua build.
-- Lê na tela o que você está usando e diz o que falta para a build.
+- Abre o diablo.trade na própria janela, mostra quais anúncios melhoram a sua build e quanto pedem por itens como os seus.
+- Lê na tela o que você está usando, o inventário e o baú, e diz o que falta, o que trocar e o que vender.
 - Abre por cima do jogo com a tecla F8.
 - Avisa da Maré Infernal, da Legião e do chefe mundial.
 - Tem um mapa com altares, fortalezas e teletransportes, e traça a rota pelo que falta.
-- Mostra qual chefe dá cada item único e onde gastar os óbolos.
+- Mostra qual chefe dá cada item único, onde gastar os óbolos e os objetivos da temporada.
 
 Ele só olha a imagem da tela. Não lê a memória do jogo nem aperta teclas por você.
 

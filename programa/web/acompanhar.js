@@ -239,6 +239,9 @@ const blurText = (old) => `${called(old)}: não li direito desta vez e não mude
 // Guarda um item visto na tela ou em um print; devolve o que fez. p.bad: a leitura saiu torta e nada foi guardado
 async function placeItem(who, p, it, news = "", sure = false) {
   let r = CHAR.seen(who, it, p.eq, p.at);
+  // Fora do corpo e do inventário: com o baú sendo lido, é de lá. Uma peça que já está na lista do baú continua nela
+  const away = !p.eq && p.at !== "bag" && p.far !== false, chested = away && stash.find((x) => CHAR.covers(x, it)); if (chested && !(chestOn() && CHAR.rolls(chested, it))) { chested.vi = Date.now(); chest.last = Date.now(); return news || `${called(it)}: está no seu baú.`; }
+  if (away && chestOn()) { const s = sure ? { it, sure } : await sureItem(p, it); p.sure = s.sure; p.it = s.it; if (s.sure) return stashSaw(who, s.it); if (CHAR.trust(s.it, index()) < 2) { p.bad = true; return news; } it = s.it; r = { kind: "ask" }; sure = true; }
   const all = [...Object.values(who.gear), ...who.bag, ...who.inbox];
   if (r.kind === "same") {
     const old = all.find((x) => CHAR.covers(x, it)); if (!Object.values(who.gear).includes(old)) sawAgain(who, old, p.at === "bag" && p.look);
@@ -267,6 +270,7 @@ async function placeItem(who, p, it, news = "", sure = false) {
       it = s.it; r = { kind: "ask" };
     }
   }
+  if (/^(equip|bag|off)$/.test(r.kind) && STASH.take(stash, it)) saveStash(); // saiu do baú
   CHAR.carry(all.find((x) => CHAR.alike(x, it)), it);
   const printed = r.kind === "update" && (sure || p.sure) && cxPrinted(who.gear[r.slot], it) && cxTake(who, it);
   if (r.kind === "update") { who.gear[r.slot] = { ...it, ...keptKind(who.gear[r.slot], it), ...(who.gear[r.slot].bound && { bound: true }) }; news = `${SLOTS[r.slot]}: anotei a mudança em ${called(it)}.${printed ? ` Marquei ${it.name.slice(9)} no Códice, porque você imprimiu esse aspecto.` : ""}`; }
@@ -287,7 +291,7 @@ async function placeItem(who, p, it, news = "", sure = false) {
   keep(who); return news;
 }
 // Pelo nome e pelo poder: esta peça já está anotada?
-const mineOf = (who) => (lines) => { const t = CHAR.fold(lines.join(" ")); return [...Object.values(who.gear), ...who.bag, ...who.inbox].some((x) => x.orig && x.power && t.includes(CHAR.fold(x.orig)) && t.includes(String(x.power))); };
+const mineOf = (who) => (lines) => { const t = CHAR.fold(lines.join(" ")); return [...Object.values(who.gear), ...who.bag, ...who.inbox, ...stash].some((x) => x.orig && x.power && t.includes(CHAR.fold(x.orig)) && t.includes(String(x.power))); };
 // hint: onde a descrição apareceu; se não der para ler por ali, olha a imagem inteira
 async function look(blob, hint) {
   const who = me; if (!who) return;
@@ -340,6 +344,7 @@ function setLevel(who, n) {
   if (r.kind === "low" && ctab === "skills") draw();
   if (r.kind !== "up") return "";
   who.level = r.n; who.levelRead = n; keep(who);
+  if (from) levelTell(who, r.n);
   return from ? `Nível ${r.n}.` : `Nível ${r.n} lido do jogo.`;
 }
 async function lookLevel(blob) {

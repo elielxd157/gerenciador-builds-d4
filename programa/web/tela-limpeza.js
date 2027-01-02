@@ -19,7 +19,8 @@ function cleanRows() {
   const all = [...me.bag, ...me.inbox].sort((a, b) => lastSaw(b) - lastSaw(a)).map((it) => {
     let help, adv; const k = twinKey(it), twin = seenKeys.get(k), dup = !!twin && CHAR.noBetter(it, twin); if (!dup) seenKeys.set(k, it);
     const [why, kind] = it.gone && !it.sale ? [it.gone === 1 ? "Não está mais no inventário do jogo" : "Deve ter saído: a lista tem mais itens que o jogo", "gone"] : it.sale ? ["Você pôs à venda", ""] : oddRead(it) && !prized(it) ? ["Leitura estranha", "odd"] : dup ? ["Parece repetido", "dup"] : (help = wants.length ? CHAR.helps(it, me.gear, wants) : "") === "up" ? ["Ajuda em uma build sua", ""] : (adv = cxAdvice(me, it)) ? [/^Não venda/.test(adv[0]) ? "Desmanche: a build pede o aspecto" : adv[0], ""] : help ? ["Compare com o seu antes", ""] : it.affixes.some((a) => a.ga) ? ["Tem afixo maior", ""] : CHAR.isUnique(it) ? ["É único", ""] : wants.length ? ["Não melhora nenhuma build sua", "none"] : ["Sem build para comparar", ""];
-    return { it, why, kind };
+    const pay = kind === "none" && !it.bound && worthShort(it); // há quem pague: não é para o vendedor da cidade
+    return pay ? { it, why: `${pay} no diablo.trade`, kind: "" } : { it, why, kind };
   });
   // Além do que cabe no jogo: os que faz mais tempo que não aparecem já devem ter saído
   const worn = all.filter((r) => me.bag.includes(r.it) && !/^(charm|seal)$/.test(r.it.cat) && !r.it.sale); worn.slice(ROOM).forEach((r) => { r.old = true; });
@@ -41,9 +42,9 @@ function cleanBox() {
   const broke = fresh.length > 0 && h("button", { title: kinds.map((x) => x.p).join(", "), onclick: () => { fresh.forEach((it) => cxTake(me, it)); changed(); toast(kinds.length === 1 ? `${kinds[0].p} está no Códice` : `${kinds.length} aspectos estão no Códice`); } }, kinds.length === 1 ? `Desmanchei: pôr ${kinds[0].p} no Códice` : `Desmanchei: pôr ${kinds.length} aspectos no Códice`);
   if (!cleaning) return h("div", {}, goneBox(), h("div", { className: "row tools" }, h("button", { onclick: () => startClean() }, "Limpar inventário"), undo, broke));
   const rows = cleanRows(), boxes = new Map(); for (const x of cleaning) if (!rows.some((r) => r.it === x)) cleaning.delete(x);
-  const none = h("button", { className: "quiet", onclick: () => { cleaning.clear(); show(); } }, "Desmarcar todos"), go = h("button", { className: "primary", onclick: take });
+  const none = h("button", { className: "quiet", onclick: () => { cleaning.clear(); show(); } }, "Desmarcar todos"), go = h("button", { className: "primary", onclick: take }), stay = h("button", { onclick: () => { const l = [...cleaning]; cleaning = null; toStash(me, l); toast(l.length === 1 ? "1 item foi para a lista do baú" : l.length + " itens foram para a lista do baú"); } }, "Foram para o baú");
   // Marcar não redesenha a tela: só acerta as caixas e o botão
-  function show() { const n = cleaning.size; go.disabled = !n; go.textContent = !n ? "Marque o que quer tirar" : n === 1 ? "Tirar 1 item da lista" : `Tirar ${n} itens da lista`; none.disabled = !n; for (const [it, b] of boxes) b.checked = cleaning.has(it); }
+  function show() { const n = cleaning.size; go.disabled = !n; go.textContent = !n ? "Marque o que quer tirar" : n === 1 ? "Tirar 1 item da lista" : `Tirar ${n} itens da lista`; none.disabled = stay.disabled = !n; for (const [it, b] of boxes) b.checked = cleaning.has(it); }
   function take() {
     const out = (l) => l.filter((x) => cleaning.has(x)), n = cleaning.size; undoBag = { id: me.id, bag: out(me.bag), inbox: out(me.inbox) };
     me.bag = me.bag.filter((x) => !cleaning.has(x)); me.inbox = me.inbox.filter((x) => !cleaning.has(x)); cleaning = null; changed();
@@ -59,6 +60,6 @@ function cleanBox() {
     h("p", { className: "small dim" }, "Marque o que você já vendeu ou desmanchou. Só sai da lista deste programa, nada muda no jogo."),
     h("div", { className: "row" }, pick("Marcar os que saíram do jogo", of("gone")), pick("Marcar todos", rows), pick("Marcar leituras estranhas", of("odd")), pick("Marcar repetidos", of("dup")), pick("Marcar os que não melhoram nenhuma build", of("none")), !of("gone").length && pick(`Marcar os mais antigos, porque no jogo só cabem ${ROOM}`, old), undo),
     h("table", {}, h("tbody", {}, rows.map(line))),
-    h("div", { className: "row clean-bar" }, none, go)); // presa embaixo da tela: com muitos itens, o fim da lista fica longe
+    h("div", { className: "row clean-bar" }, none, stay, go)); // presa embaixo da tela: com muitos itens, o fim da lista fica longe
   show(); return box;
 }

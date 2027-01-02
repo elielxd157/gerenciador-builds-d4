@@ -26,6 +26,7 @@ func TestJanelaDeAviso(t *testing.T) {
 		}
 	}
 	put(notice{ID: "item", Title: "Guardar: melhor que o seu", Text: "Botas: 3 de 5 afixos da build. O atual tem 1. Ação & reação.", Tone: "good", Secs: 3, Corner: "tl"})
+	put(notice{ID: "quadro", Corner: "tl", Secs: 3, Size: 1.2, Rows: []noticeRow{{"Ponto", "Lança de Gelo, grau 3", "ia"}, {"Evento", "Morte Errante em 1 h 12", "boss"}, {"Meta", "Procure algo melhor para Anel 1, com chance de acerto crítico e dano crítico", "good"}}})
 	put(notice{ID: "boss", Title: "Chefe mundial em 15 min", Text: "Morte Errante (previsão). Abra o mapa do jogo: a arena já está marcada.", Tone: "boss", Secs: 3, Corner: "tl"})
 	time.Sleep(900 * time.Millisecond)
 	visible := user32.NewProc("IsWindowVisible")
@@ -40,7 +41,7 @@ func TestJanelaDeAviso(t *testing.T) {
 	var r rect
 	user32.NewProc("GetWindowRect").Call(h, uintptr(unsafe.Pointer(&r)))
 	t.Log("janela", r, "cartões", len(overlay.cards), overlay.cards[0].box, overlay.cards[1].box)
-	if r.b-r.t < 100 || r.l != r.t || r.l < 10 {
+	if len(overlay.cards) != 3 || len(overlay.cards[1].rows) != 3 || r.b-r.t < 100 || r.l != r.t || r.l < 10 {
 		t.Fatal("tamanho ou lugar", r)
 	}
 	os.WriteFile(out+".pronto", nil, 0o644) // quem chamou fotografa a tela de fora
