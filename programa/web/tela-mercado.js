@@ -2,7 +2,7 @@
 // Diablo.trade dentro do programa: o site fica à direita, em uma página própria do Windows por cima do espaço #sitehole.
 // À esquerda, o que a build pede e a comparação do anúncio em que o mouse parou.
 const SITE_NAP = 5 * 6e4; // sem ninguém mexer, o site descansa para não pesar no jogo
-const site = { can: null, url: "", cards: new Map(), on: 0, beat: 0, nap: false, put: "", pick: null, go: "", fail: false };
+const site = { can: null, url: "", cards: new Map(), on: 0, beat: 0, nap: false, put: "", pick: null, go: "", fail: false, seen: 0, pt: false };
 const sitePost = (b) => call("/api/site", { method: "POST", body: JSON.stringify(b) });
 const sameWant = (a, b) => a && b && a.slot === b.slot && (a.want.en || a.want.name) === (b.want.en || b.want.name);
 
@@ -27,10 +27,11 @@ function siteStart() {
 function siteSays(raw) {
   let m; try { m = JSON.parse(raw); } catch { return; }
   if (m.k === "on") return void (site.beat = Date.now());
-  if (m.k === "new") { site.cards.clear(); site.on = 0; return sitePane(); } // página nova: os anúncios de antes não estão mais lá
+  if (m.k === "new") { site.cards.clear(); site.on = site.seen = 0; return sitePane(); } // página nova: os anúncios de antes não estão mais lá
   if (m.k === "fail") { site.fail = true; site.put = ""; return draw(); }
   if (m.k === "at" && typeof m.u === "string") { const was = site.url; site.url = m.u.slice(0, 2000); if (was !== site.url && tool === "site") siteBar(); return; }
   if (m.k === "cards" && Array.isArray(m.l)) {
+    const was = [site.seen > 0, site.pt].join(); site.seen = +m.n || 0; site.pt = !!m.pt;
     const list = m.l.slice(0, 80).filter((c) => Number.isInteger(c?.i) && Array.isArray(c.r));
     for (const c of list) {
       const rows = c.r.slice(0, 60).filter((r) => Array.isArray(r) && typeof r[0] === "string").map(([t, g]) => [t.slice(0, 300), g ? 1 : 0]);
@@ -38,16 +39,18 @@ function siteSays(raw) {
       site.cards.delete(c.i); site.cards.set(c.i, { rows, it, u: LISTING.isOurs(c.u) ? c.u : "" });
     }
     while (site.cards.size > 400) site.cards.delete(site.cards.keys().next().value);
-    siteMarks(list.map((c) => c.i)); if (list.some((c) => c.i === site.on)) sitePane(); return;
+    siteMarks(list.map((c) => c.i)); if (list.some((c) => c.i === site.on) || was !== [site.seen > 0, site.pt].join()) sitePane(); return;
   }
   if (m.k === "over" && site.cards.has(m.i) && m.i !== site.on) { site.on = m.i; site.beat = Date.now(); sitePane(); }
 }
 // Uma palavra sobre o anúncio, para a etiqueta e para o quadro ao lado
 function siteJudge(it) {
   if (!me || !it) return null;
-  const { v } = target(), gear = v && Object.keys(v.gear).length ? v.gear : null, a = CHAR.advise(it, me.gear, gear, otherStages(me, v)), t = adviceText(a), few = a.then?.all > 0 && !CHAR.isUnique(it) && a.then.hits * 2 < a.then.all; if (!t) return gear && a.then && !a.then.hits ? { word: "Não melhora", c: "none", text: `${SLOTS[a.slot]}: nenhum afixo da build.` } : null;
+  const { v } = target(), gear = v && Object.keys(v.gear).length ? v.gear : null, a = CHAR.advise(it, me.gear, gear, otherStages(me, v)), t = adviceText(a), few = a.then?.all > 0 && !CHAR.isUnique(it) && a.then.hits * 2 < a.then.all; const lost = it.offer.lost, unsure = lost && { word: "Confira este", c: "look", text: `Não reconheci ${lost > 1 ? lost + " afixos" : "1 afixo"} deste anúncio. Confira no site.` };
+  if (!t) return unsure && gear ? unsure : gear && a.then && !a.then.hits ? { word: "Não melhora", c: "none", text: `${SLOTS[a.slot]}: nenhum afixo da build.` } : null;
   const at = SLOTS[a.slot] || "", n = a.then?.all ? ` · ${a.then.hits} de ${a.then.all}` : "", x = site.pick && trade().buy.find((y) => sameWant(y, site.pick)), dear = x?.max > 0 && it.offer.ask > x.max ? " · acima do seu limite" : "";
   const [word, c] = a.kind === "better" ? ["Melhora: " + at + n, "good"] : a.kind === "first" ? (few ? [at + n, "look"] : ["Serve: " + at + n, "good"]) : a.kind === "other" ? ["Serve em outra etapa", "look"] : a.kind === "look" && !/^(unique|ga|power)$/.test(a.why) ? ["Compare" + (at ? ": " + at : ""), "look"] : ["Não melhora", "none"];
+  if (c === "none" && unsure) return unsure;
   return { word: word + (c === "none" ? "" : dear), c, text: a.kind === "better" || a.kind === "first" || c !== "none" || a.kind === "sell" ? t[1] : "Não melhora as suas builds." };
 }
 function siteMarks(ids = [...site.cards.keys()]) {
@@ -77,6 +80,12 @@ function siteKeep() {
   x.link = LISTING.clean(site.url); changed(); toast(`Busca guardada em ${SLOTS[p.slot]}. Da próxima vez ela abre pronta.`);
 }
 
+// Para relatar um problema: quantos anúncios a página tem, quantos foram lidos e as linhas de um deles, sem quem vende
+function siteFault() {
+  const l = [...site.cards.values()], c = l.find((x) => !x.it && LISTING.sample(x.rows).length) || site.cards.get(site.on) || l[0];
+  return [`Anúncios: ${site.seen} na página, ${l.filter((x) => x.it).length} lidos de ${l.length}`, ...(c ? [c.it ? "Um anúncio:" : "Um que não li:", ...LISTING.sample(c.rows)] : [])];
+}
+
 // ---------- desenho ----------
 function siteBar() {
   const el = $("#sitebar"); if (!el) return;
@@ -85,11 +94,11 @@ function siteBar() {
     h("span", { className: "small dim grow" }, host), can && h("button", { className: "small", onclick: siteKeep }, `Guardar busca: ${SLOTS[p.slot]}`), h("button", { className: "ibtn quiet", title: "Abrir no navegador", "aria-label": "Abrir no navegador", onclick: () => quietly(call("/api/open?url=" + encodeURIComponent(LISTING.isOurs(site.url) ? site.url : LISTING.HOME), { method: "POST" })) }, icon("go", 18))].filter(Boolean));
 }
 function siteOffer(v) {
-  const c = site.cards.get(site.on); if (!c) return h("p", { className: "small dim hint" }, "Pare o mouse em um anúncio para comparar com o que você usa.");
+  const c = site.cards.get(site.on); if (!c) return h("p", { className: "small dim hint" }, site.seen > 0 && ![...site.cards.values()].some((x) => x.it) ? "Vi anúncios nesta página, mas não consegui ler nenhum. Clique em Relatar problema." : "Pare o mouse em um anúncio para comparar com o que você usa.");
   if (!c.it) return h("p", { className: "small dim hint" }, "Não consegui ler este anúncio. Recorte com Win+Shift+S e cole em Meu personagem, aba Comércio.");
   const it = c.it, j = siteJudge(it), o = it.offer;
   return h("article", { className: "item q-" + it.rarity }, j && h("p", { className: "sjudge " + j.c }, j.word), title(it), affixList(it), j?.text && h("p", { className: "small" }, j.text),
-    h("div", { className: "row dest" }, h("span", { className: "grow" }, o.ask ? [h("span", { className: "small dim" }, "Preço "), h("b", {}, CHAR.goldText(o.ask))] : h("span", { className: "small dim" }, o.offers ? "Aceita propostas" : "Sem preço")),
+    h("div", { className: "row dest" }, h("span", { className: "grow" }, o.ask ? [h("span", { className: "small dim" }, "Preço "), h("b", {}, CHAR.goldText(o.ask))] : h("span", { className: "small dim" }, o.offers ? "Aceita propostas" : "Preço: veja no anúncio")),
       me && h("button", { onclick: () => closeDeal("buy", called(it), o.ask, () => { const { offer, ...own } = structuredClone(it); me.bag.push(own); const x = trade().buy.find((y) => sameWant(y, site.pick)); if (x && CHAR.slotsOf(it.cat).includes(x.slot)) trade().buy = trade().buy.filter((y) => y !== x); }) }, "Comprei")));
 }
 function siteList(v) {
@@ -98,7 +107,7 @@ function siteList(v) {
   return h("div", { className: "swants" }, l.map((x) => {
     const on = sameWant(x, site.pick), w = x.want, p = CHAR.parts(w);
     return h("div", { className: "swant" + (on ? " on" : "") }, h("button", { "aria-pressed": String(!!on), title: "Buscar no site", onclick: () => siteFind(x) }, itemIcon(w, x.slot), h("span", { className: "grow" }, h("b", { className: "r-" + w.rarity }, CHAR.isUnique(w) ? w.name : SLOTS[x.slot]), h("small", {}, (CHAR.isUnique(w) ? SLOTS[x.slot] : wantTitle(w)) + (x.link ? ", busca guardada" : ""))), icon("hunt", 18)),
-      on && !CHAR.isUnique(w) && p.affixes.length > 0 && h("div", { className: "sfil" }, h("small", { className: "dim" }, p.need < p.affixes.length ? `Filtre por ${p.need} destes:` : "Filtre por:"), p.affixes.map((a) => { const t = CHAR.bareEn(a); return h("button", { className: "small", title: a.t + ". Clique para copiar o nome em inglês", onclick: () => copy(t, "Copiado: " + t) }, t); })));
+      on && !CHAR.isUnique(w) && p.affixes.length > 0 && h("div", { className: "sfil" }, h("small", { className: "dim" }, p.need < p.affixes.length ? `Filtre por ${p.need} destes:` : "Filtre por:"), p.affixes.map((a) => { const t = site.pt ? LISTING.barePt(a.t) : CHAR.bareEn(a); return h("button", { className: "small", title: a.t + ". Clique para copiar o nome como está no site", onclick: () => copy(t, "Copiado: " + t) }, t); })));
   }));
 }
 function sitePane() {

@@ -48,7 +48,7 @@
     return ix;
   }
   // ---------- nomes ----------
-  const KIND_WORDS = ["Ancestral Ancestrais Sagrado Sagrada Sagrados Sagradas Comum Comuns Mágico Mágica Mágicos Mágicas Raro Rara Raros Raras Lendário Lendária Lendários Lendárias Único Única Únicos Únicas Mítico Mítica Míticos Míticas de Conjunto Mão Tomo Tomos Mística Cortante Perfurante Contundente",
+  const KIND_WORDS = ["Ancestral Ancestrais Sagrado Sagrada Sagrados Sagradas Comum Comuns Mágico Mágica Mágicos Mágicas Raro Rara Raros Raras Lendário Lendária Lendários Lendárias Único Única Únicos Únicas Mítico Mítica Míticos Míticas Horádrico Horádrica Horádricos Horádricas de Conjunto Mão Tomo Tomos Mística Cortante Perfurante Contundente",
     "Sacred Common Magic Rare Legendary Unique Mythic Set Hand Tome Slashing Bludgeoning Piercing Bloodied"];
   // Quantas letras separam duas palavras; passou de max, tanto faz quantas
   function far(a, b, max) {

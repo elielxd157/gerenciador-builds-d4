@@ -1,4 +1,4 @@
-O diablo.trade agora abre dentro do programa, no menu Diablo.trade.
-Cada anúncio da página ganha uma etiqueta: se melhora a sua build, em qual peça e com quantos afixos. Passe o mouse em um anúncio para ver a comparação com o que você usa.
-Do lado fica a lista do que a build ainda pede. Os únicos já abrem com a busca pronta, e dá para guardar a busca dos outros itens.
-Comprou? O botão Comprei põe o item no inventário e anota o preço.
+Corrigido: os anúncios do diablo.trade não ganhavam etiqueta com o site em português. Agora o programa lê o site em português e em inglês.
+O afixo maior do anúncio é reconhecido, e o nome e o tipo do item aparecem como no jogo.
+Quando um anúncio tem um afixo que o programa não conhece, ele avisa "Confira este" em vez de dizer que não melhora.
+Os afixos para filtrar aparecem no idioma em que o site está.
